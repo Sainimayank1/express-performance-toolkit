@@ -31,6 +31,17 @@ describe("MetricsStore", () => {
     expect(metrics.avgResponseTime).toBe(150);
   });
 
+  it("should store body and error properties in log entries", () => {
+    const body = { name: "John Doe", age: 30 };
+    const error = { message: "Internal Server Error", name: "Error" };
+    store.recordLog(makeEntry({ body, error }));
+
+    const metrics = store.getMetrics();
+    const lastLog = metrics.recentLogs[0];
+    expect(lastLog.body).toEqual(body);
+    expect(lastLog.error).toEqual(error);
+  });
+
   it("should enforce ring buffer max size", () => {
     for (let i = 0; i < 10; i++) {
       store.recordLog(makeEntry({ responseTime: i * 10 }));

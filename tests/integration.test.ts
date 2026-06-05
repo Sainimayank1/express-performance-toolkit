@@ -45,6 +45,14 @@ describe("Integration Tests", () => {
     app.post("/api/data", express.json(), (req, res) => {
       res.status(201).json({ received: req.body });
     });
+
+    app.get("/api/error", (_req, res, next) => {
+      next(new Error("Test error message"));
+    });
+
+    app.use((err: any, _req: any, res: any, _next: any) => {
+      res.status(500).json({ error: err.message });
+    });
   });
 
   describe("Cache Middleware", () => {
@@ -122,6 +130,114 @@ describe("Integration Tests", () => {
 
       const metricsRes = await request(app).get("/ept/api/metrics");
       expect(metricsRes.body.slowRequests).toBeGreaterThanOrEqual(1);
+    });
+  });
+
+  describe("Body & Error Logging and SSE Streaming", () => {
+    it("should capture request body and error details", async () => {
+      // 1. Post request with body
+      const bodyData = { foo: "bar", value: 42 };
+      await request(app).post("/api/data").send(bodyData);
+
+      // 2. Request that fails
+      await request(app).get("/api/error");
+
+      // Give on-finished time to fire
+      await new Promise((r) => setTimeout(r, 50));
+
+      const metricsRes = await request(app).get("/ept/api/metrics");
+      const logs = metricsRes.body.recentLogs;
+
+      // Find the POST log and verify body
+      const postLog = logs.find((l: any) => l.method === "POST" && l.path === "/api/data");
+      expect(postLog).toBeDefined();
+      expect(postLog.body).toEqual(bodyData);
+
+      // Find the error log and verify error
+      const errorLog = logs.find((l: any) => l.method === "GET" && l.path === "/api/error");
+      expect(errorLog).toBeDefined();
+      expect(errorLog.error).toBeDefined();
+      const errorMessage = typeof errorLog.error === "string" ? errorLog.error : errorLog.error.message;
+      expect(errorMessage).toBe("Test error message");
+    });
+
+    it("should serve SSE stream endpoint with proper headers", async () => {
+      const server = app.listen(0);
+      const port = (server.address() as any).port;
+
+      const res = await new Promise<any>((resolve, reject) => {
+        const http = require("http");
+        const req = http.get(`http://127.0.0.1:${port}/ept/api/logs/stream`, (res: any) => {
+          resolve(res);
+        });
+        req.on("error", reject);
+      });
+
+      expect(res.headers["content-type"]).toBe("text/event-stream");
+      expect(res.headers["cache-control"]).toBe("no-cache");
+      expect(res.headers["connection"]).toBe("keep-alive");
+
+      res.destroy();
+      server.close();
+    });
+
+    it("should return 400 when file logging is not configured", async () => {
+      const res = await request(app)
+        .get("/ept/api/logs/download")
+        .expect(400);
+      expect(res.body.error).toContain("File logging is not configured");
+    });
+
+    it("should return 400 when logging is disabled", async () => {
+      const disabledApp = express();
+      const disabledToolkit = performanceToolkit({
+        dashboard: { enabled: true, auth: null },
+        logging: false,
+      });
+      disabledApp.use(disabledToolkit.middleware);
+
+      const res = await request(disabledApp)
+        .get("/ept/api/logs/download")
+        .expect(400);
+      expect(res.body.error).toContain("Logging is disabled");
+    });
+
+    it("should download active log file when configured and exists", async () => {
+      const fs = require("fs");
+      const path = require("path");
+      const testLogFile = "tests-run.log";
+      const resolvedPath = path.resolve(process.cwd(), testLogFile);
+
+      if (fs.existsSync(resolvedPath)) {
+        try { fs.unlinkSync(resolvedPath); } catch {}
+      }
+
+      const activeApp = express();
+      const activeToolkit = performanceToolkit({
+        dashboard: { enabled: true, auth: null },
+        logging: {
+          enabled: true,
+          file: testLogFile,
+          rotation: false,
+        },
+      });
+      activeApp.use(activeToolkit.middleware);
+      activeApp.get("/api/test", (_req, res) => res.send("ok"));
+
+      await request(activeApp).get("/api/test");
+      await new Promise((r) => setTimeout(r, 50));
+
+      const res = await request(activeApp)
+        .get("/ept/api/logs/download")
+        .expect(200);
+
+      expect(res.headers["content-type"]).toContain("text/plain");
+      expect(res.headers["content-disposition"]).toContain("attachment");
+      expect(res.headers["content-disposition"]).toContain(testLogFile);
+
+      if (fs.existsSync(resolvedPath)) {
+        try { fs.unlinkSync(resolvedPath); } catch {}
+      }
     });
   });
 });

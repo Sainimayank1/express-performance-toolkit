@@ -39,6 +39,10 @@ export interface LogEntry {
   queryCount?: number;
   highQueries?: boolean;
   requestId?: string;
+  userAgent?: string;
+  ip?: string;
+  body?: any;
+  error?: any;
 }
 
 export interface Insight {
@@ -104,6 +108,11 @@ export interface MetricsData {
   blockedEvents: BlockedEvent[];
   compressedEvents: CompressedEvent[];
   history: HistoryData[];
+  loggingInfo?: {
+    enabled: boolean;
+    fileEnabled: boolean;
+    fileName?: string;
+  };
 }
 
 export function useMetrics(enabled: boolean = true) {

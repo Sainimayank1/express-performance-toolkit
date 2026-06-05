@@ -19,7 +19,7 @@ export function LogsPage({ data }: LogsPageProps) {
         </div>
       </div>
       <div style={{ flex: 1, minHeight: 0 }}>
-        <LiveLogs logs={data.recentLogs} />
+        <LiveLogs logs={data.recentLogs} loggingInfo={data.loggingInfo} />
       </div>
     </div>
   );

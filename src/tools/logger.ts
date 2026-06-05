@@ -169,6 +169,7 @@ export function createLoggerMiddleware(
     let bodyBytesSent = 0;
     const originalWrite = res.write;
     const originalEnd = res.end;
+    const responseBodyChunks: Buffer[] = [];
 
     res.write = function (...args: any[]) {
       const [chunk, encoding] = args;
@@ -181,6 +182,18 @@ export function createLoggerMiddleware(
                 ? encoding
                 : "utf8") as BufferEncoding,
             );
+        if (res.statusCode >= 400) {
+          responseBodyChunks.push(
+            Buffer.isBuffer(chunk)
+              ? chunk
+              : Buffer.from(
+                  chunk,
+                  (typeof encoding === "string"
+                    ? encoding
+                    : "utf8") as BufferEncoding,
+                ),
+          );
+        }
       }
       return originalWrite.apply(res, args as any);
     };
@@ -196,6 +209,18 @@ export function createLoggerMiddleware(
                 ? encoding
                 : "utf8") as BufferEncoding,
             );
+        if (res.statusCode >= 400) {
+          responseBodyChunks.push(
+            Buffer.isBuffer(chunk)
+              ? chunk
+              : Buffer.from(
+                  chunk,
+                  (typeof encoding === "string"
+                    ? encoding
+                    : "utf8") as BufferEncoding,
+                ),
+          );
+        }
       }
       return originalEnd.apply(res, args as any);
     };
@@ -214,6 +239,19 @@ export function createLoggerMiddleware(
       };
     }
 
+    // Wrap next to intercept error
+    const originalNext = next;
+    next = (err?: any) => {
+      if (err) {
+        if (!req.ept) (req as any).ept = {};
+        req.ept!.error =
+          err instanceof Error
+            ? { message: err.message, name: err.name, stack: err.stack }
+            : err;
+      }
+      originalNext(err);
+    };
+
     onFinished(res, (_err, finishedRes) => {
       const responseTime = Date.now() - startTime;
       const isSlow = responseTime >= slowRequestThreshold;
@@ -226,6 +264,78 @@ export function createLoggerMiddleware(
       const socketBytesEnd = finishedRes.socket?.bytesWritten ?? 0;
       const socketDelta = socketBytesEnd - socketBytesStart;
       const bytesSent = socketDelta > 0 ? socketDelta : bodyBytesSent;
+
+      // Extract request body
+      let body: any = undefined;
+      if (req.body) {
+        try {
+          body = JSON.parse(JSON.stringify(req.body));
+        } catch {
+          body = req.body;
+        }
+      }
+
+      // Extract error
+      let error: any = undefined;
+      if (_err) {
+        error =
+          _err instanceof Error
+            ? { message: _err.message, name: _err.name, stack: _err.stack }
+            : _err;
+      } else if (req.ept?.error) {
+        error = req.ept.error;
+      } else if ((req as any).error) {
+        const reqErr = (req as any).error;
+        error =
+          reqErr instanceof Error
+            ? {
+                message: reqErr.message,
+                name: reqErr.name,
+                stack: reqErr.stack,
+              }
+            : reqErr;
+      } else if ((res as any).error) {
+        const resErr = (res as any).error;
+        error =
+          resErr instanceof Error
+            ? {
+                message: resErr.message,
+                name: resErr.name,
+                stack: resErr.stack,
+              }
+            : resErr;
+      } else if (res.locals?.error) {
+        const localsErr = res.locals.error;
+        error =
+          localsErr instanceof Error
+            ? {
+                message: localsErr.message,
+                name: localsErr.name,
+                stack: localsErr.stack,
+              }
+            : localsErr;
+      } else if (
+        finishedRes.statusCode >= 400 &&
+        responseBodyChunks.length > 0
+      ) {
+        try {
+          const bodyBuffer = Buffer.concat(responseBodyChunks);
+          const bodyStr = bodyBuffer.toString("utf8");
+          try {
+            const parsed = JSON.parse(bodyStr);
+            error = parsed.error || parsed.message || parsed;
+          } catch {
+            if (bodyStr.includes("<pre>")) {
+              const match = bodyStr.match(/<pre>([\s\S]*?)<\/pre>/);
+              error = match ? match[1].trim() : bodyStr.trim();
+            } else {
+              error = bodyStr.trim();
+            }
+          }
+        } catch {
+          // Ignore
+        }
+      }
 
       const entry: LogEntry = {
         method: req.method,
@@ -245,6 +355,8 @@ export function createLoggerMiddleware(
             ? "127.0.0.1"
             : req.ip,
         requestId: req.ept?.requestId,
+        body,
+        error,
       };
 
       // Record in store

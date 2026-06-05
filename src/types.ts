@@ -277,6 +277,8 @@ export interface LogEntry {
   userAgent?: string;
   ip?: string;
   requestId?: string;
+  body?: any;
+  error?: any;
 }
 
 export interface BlockedEvent {
@@ -370,6 +372,11 @@ export interface Metrics {
     system: number;
     percent: number;
   };
+  loggingInfo?: {
+    enabled: boolean;
+    fileEnabled: boolean;
+    fileName?: string;
+  };
 }
 
 export interface CacheEntry {
@@ -411,6 +418,7 @@ declare global {
         highQueries?: boolean;
         trackQuery: (label?: string) => void;
         requestId?: string;
+        error?: any;
       };
     }
   }

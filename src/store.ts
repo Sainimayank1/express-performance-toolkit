@@ -10,6 +10,7 @@ import { monitorEventLoopDelay } from "perf_hooks";
 import { analyzeMetrics } from "./tools/analyzer";
 import * as v8 from "v8";
 import * as os from "os";
+import { EventEmitter } from "events";
 import {
   DEFAULT_MAX_LOGS,
   MAX_BLOCKED_EVENTS,
@@ -21,7 +22,8 @@ import {
  * In-memory metrics store — shared state between all middleware components.
  * Uses a ring buffer for request logs and counters for aggregate stats.
  */
-export class MetricsStore {
+export class MetricsStore extends EventEmitter {
+  public loggingConfig?: any;
   private maxLogs: number;
   private maxRoutes: number = 200; // Cap unique routes to prevent memory leaks
 
@@ -74,6 +76,7 @@ export class MetricsStore {
   };
 
   constructor(options: { maxLogs?: number; maxHistoryPoints?: number } = {}) {
+    super();
     this.maxLogs = options.maxLogs || DEFAULT_MAX_LOGS;
     this.maxHistoryPoints =
       options.maxHistoryPoints || DEFAULT_HISTORY_MAX_POINTS;
@@ -170,6 +173,7 @@ export class MetricsStore {
     this.logs[this.logHead] = log;
     this.logHead = (this.logHead + 1) % this.maxLogs;
     if (this.logCount < this.maxLogs) this.logCount++;
+    this.emit("log", log);
 
     // Update aggregate stats
     this.stats.totalRequests++;
@@ -396,6 +400,13 @@ export class MetricsStore {
           ? Math.round(this.stats.totalBytesSent / this.stats.totalRequests)
           : 0,
       insights: [], // Placeholder, filled below
+      loggingInfo: {
+        enabled: this.loggingConfig
+          ? this.loggingConfig.enabled !== false
+          : false,
+        fileEnabled: this.loggingConfig ? !!this.loggingConfig.file : false,
+        fileName: this.loggingConfig ? this.loggingConfig.file : undefined,
+      },
       eventLoopLag: Math.round(this.histogram.mean / 1e6),
       memoryUsage: {
         rss: mem.rss,

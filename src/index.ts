@@ -52,6 +52,7 @@ function setupLogger(
   dashboardPath: string,
 ): void {
   const config = normalizeOption<LoggerOptions>(option, { enabled: true });
+  store.loggingConfig = config;
   if (config.enabled !== false) {
     config.exclude = [dashboardPath, ...(config.exclude || [])];
     middlewares.push(createLoggerMiddleware(config, store, dashboardPath));

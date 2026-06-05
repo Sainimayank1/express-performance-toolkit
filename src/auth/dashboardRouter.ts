@@ -125,6 +125,70 @@ export function createDashboardRouter(
     res.json(store.getMetrics());
   });
 
+  // SSE endpoint for streaming logs live (Protected)
+  router.get("/api/logs/stream", requireAuth, (req: Request, res: Response) => {
+    res.setHeader("Content-Type", "text/event-stream");
+    res.setHeader("Cache-Control", "no-cache");
+    res.setHeader("Connection", "keep-alive");
+    res.setHeader("X-Accel-Buffering", "no");
+    res.flushHeaders();
+
+    const onLog = (log: any) => {
+      res.write(`data: ${JSON.stringify(log)}\n\n`);
+      if (typeof (res as any).flush === "function") {
+        (res as any).flush();
+      }
+    };
+
+    store.on("log", onLog);
+
+    req.on("close", () => {
+      store.off("log", onLog);
+    });
+  });
+
+  // Download log file endpoint (Protected)
+  router.get(
+    "/api/logs/download",
+    requireAuth,
+    (_req: Request, res: Response) => {
+      const logConfig = store.loggingConfig;
+      if (!logConfig || logConfig.enabled === false) {
+        return res.status(400).json({ error: "Logging is disabled." });
+      }
+      if (!logConfig.file) {
+        return res
+          .status(400)
+          .json({ error: "File logging is not configured." });
+      }
+
+      const basePath = path.resolve(process.cwd(), logConfig.file);
+      let activePath = basePath;
+
+      // Support rotation log filename matching LogRotator
+      if (logConfig.rotation !== false) {
+        const ext = path.extname(basePath);
+        const base = path.basename(basePath, ext);
+        const logDir = path.dirname(basePath);
+        const dateStr = new Date().toISOString().split("T")[0];
+        activePath = path.join(logDir, `${base}-${dateStr}${ext}`);
+      }
+
+      if (!fs.existsSync(activePath)) {
+        if (fs.existsSync(basePath)) {
+          activePath = basePath;
+        } else {
+          return res.status(404).json({
+            error:
+              "Log file does not exist yet (no requests have been logged).",
+          });
+        }
+      }
+
+      res.download(activePath, path.basename(activePath));
+    },
+  );
+
   // Prometheus metrics export endpoint
   if (metricsExportConfig.enabled) {
     const metricsHandler = (_req: Request, res: Response) => {
