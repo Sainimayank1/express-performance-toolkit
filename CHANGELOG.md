@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## [3.1.0] — 2026-06-05
+
+### ✨ New Features
+
+- **Live Log Trailing (SSE)** — Implemented real-time request log streaming using Server-Sent Events (SSE) at `/api/logs/stream`. Added a live "Streaming" / "Paused" control toggle with pulsing status indicators in the dashboard UI.
+- **Request Body & Error Logging** — Captured and persisted request body payloads (`req.body`) and routing pipeline errors (exceptions and error response bodies) inside `LogEntry` records.
+- **Interactive Log Details Modal** — Added an interactive detail modal view to inspect request properties, formatted JSON body contents, and stack trace elements, with a built-in copy log JSON feature.
+- **Log File Downloads** — Exposed a secure `/api/logs/download` endpoint with date-rotated log file path resolution, allowing users to download active server-side log files directly from the dashboard.
+
+### 🔧 Improvements
+
+- **Graceful Disabled Logging States** — Implemented helpful UI warning banners and disabled actions in the dashboard if logging or file logging is not configured/enabled.
+
+---
+
 ## [3.0.0] — 2025-03-31
 
 ### ✨ New Features
