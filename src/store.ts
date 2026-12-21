@@ -5,23 +5,30 @@ import {
   BlockedEvent,
   CompressedEvent,
   HistoryPoint,
+  FeatureFlags,
+  ToolkitSettings,
+  HealthCheckResult,
 } from "./types";
 import { monitorEventLoopDelay } from "perf_hooks";
 import { analyzeMetrics } from "./tools/analyzer";
 import * as v8 from "v8";
 import * as os from "os";
+import { EventEmitter } from "events";
 import {
   DEFAULT_MAX_LOGS,
   MAX_BLOCKED_EVENTS,
   MAX_COMPRESSED_EVENTS,
+  MAX_PATTERN_PATHS,
   DEFAULT_HISTORY_MAX_POINTS,
+  LAG_RESOLUTION_MS,
 } from "./constants";
 
 /**
  * In-memory metrics store — shared state between all middleware components.
  * Uses a ring buffer for request logs and counters for aggregate stats.
  */
-export class MetricsStore {
+export class MetricsStore extends EventEmitter {
+  public loggingConfig?: any;
   private maxLogs: number;
   private maxRoutes: number = 200; // Cap unique routes to prevent memory leaks
 
@@ -54,8 +61,25 @@ export class MetricsStore {
   };
 
   private histogram: ReturnType<typeof monitorEventLoopDelay>;
+  private currentLag: number = 0;
   private lastCpuUsage: { idle: number; total: number } | null = null;
   private currentCpuPercent: number = 0;
+  private lastProcessCpu = { usage: process.cpuUsage(), at: Date.now() };
+  private processCpu = { user: 0, system: 0 };
+  private compressionTotals = {
+    responses: 0,
+    originalBytes: 0,
+    compressedBytes: 0,
+  };
+  /** Which features are on; set by performanceToolkit(). */
+  public features?: FeatureFlags;
+  /** Effective feature settings; set by performanceToolkit(). */
+  public settings?: ToolkitSettings;
+  private lastHealthCheck?: HealthCheckResult;
+  // Not reset with the metrics, so ids stay unique for live log clients.
+  private nextLogId = 1;
+  // "GET /users/7" -> "/users/:id", most recent last; survives reset()
+  private patternByPath = new Map<string, string>();
   private cpuInterval: NodeJS.Timeout | null = null;
   private stats: {
     totalRequests: number;
@@ -74,6 +98,9 @@ export class MetricsStore {
   };
 
   constructor(options: { maxLogs?: number; maxHistoryPoints?: number } = {}) {
+    super();
+    // One "log" listener per open dashboard stream; they are removed on disconnect.
+    this.setMaxListeners(0);
     this.maxLogs = options.maxLogs || DEFAULT_MAX_LOGS;
     this.maxHistoryPoints =
       options.maxHistoryPoints || DEFAULT_HISTORY_MAX_POINTS;
@@ -96,9 +123,19 @@ export class MetricsStore {
       totalErrors: 0,
       startTime: Date.now(),
     };
-    this.histogram = monitorEventLoopDelay({ resolution: 10 });
+    this.histogram = monitorEventLoopDelay({
+      resolution: LAG_RESOLUTION_MS,
+    });
     this.histogram.enable();
     this.startCpuMonitoring();
+  }
+
+  /** Stop background sampling and drop stream listeners (used by toolkit.close()). */
+  close(): void {
+    if (this.cpuInterval) clearInterval(this.cpuInterval);
+    this.cpuInterval = null;
+    this.histogram.disable();
+    this.removeAllListeners("log");
   }
 
   /**
@@ -130,6 +167,7 @@ export class MetricsStore {
     // Update every second to provide stable metrics decoupled from dashboard polling frequency
     this.cpuInterval = setInterval(() => {
       this.calculateCpuUsage();
+      this.sampleEventLoopLag();
     }, 1000);
 
     // Ensure the interval doesn't keep the process alive
@@ -163,13 +201,43 @@ export class MetricsStore {
     }
 
     this.lastCpuUsage = { idle: totalIdle, total: totalTick };
+
+    // This process's CPU over the same window, as % of one core.
+    const now = Date.now();
+    const usage = process.cpuUsage();
+    const elapsedMs = now - this.lastProcessCpu.at;
+    if (elapsedMs > 0) {
+      const pct = (micros: number) =>
+        Math.max(0, Math.round((micros / 1000 / elapsedMs) * 1000) / 10);
+      this.processCpu = {
+        user: pct(usage.user - this.lastProcessCpu.usage.user),
+        system: pct(usage.system - this.lastProcessCpu.usage.system),
+      };
+    }
+    this.lastProcessCpu = { usage, at: now };
+  }
+
+  /**
+   * Average event loop delay over the last second. The histogram records the
+   * whole timer interval, so its resolution is subtracted (an idle loop reads 0, not 10ms).
+   */
+  private sampleEventLoopLag(): void {
+    if (this.histogram.count > 0) {
+      this.currentLag = Math.max(
+        0,
+        Math.round(this.histogram.mean / 1e6 - LAG_RESOLUTION_MS),
+      );
+    }
+    this.histogram.reset();
   }
 
   /** Add a request log entry to the circular buffer (O(1)). */
   recordLog(log: LogEntry): void {
+    log.id = this.nextLogId++;
     this.logs[this.logHead] = log;
     this.logHead = (this.logHead + 1) % this.maxLogs;
     if (this.logCount < this.maxLogs) this.logCount++;
+    this.emit("log", log);
 
     // Update aggregate stats
     this.stats.totalRequests++;
@@ -178,9 +246,17 @@ export class MetricsStore {
     // Track status codes
     this.stats.totalBytesSent += log.bytesSent;
 
-    // Track per-route stats
-    // Use normalized path (routePattern) if available, fallback to actual path
-    const routeKey = `${log.method} ${log.routePattern || log.path}`;
+    // Track per-route stats under the route pattern (/users/:id). Without one,
+    // use the path minus its query string; unmatched 404s share one bucket so
+    // scanners can't fill the route table.
+    const bare = log.path.split("?")[0];
+    const pathKey = `${log.method} ${bare}`;
+    if (log.routePattern) this.rememberPattern(pathKey, log.routePattern);
+    const routeKey = `${log.method} ${
+      log.routePattern ||
+      this.patternByPath.get(pathKey) ||
+      (log.statusCode === 404 ? "[unmatched]" : bare)
+    }`;
 
     if (!this.stats.routes[routeKey]) {
       // Prevent unbounded growth of the routes map
@@ -216,6 +292,7 @@ export class MetricsStore {
       avgTime: 0,
       totalBytes: 0,
       avgSize: 0,
+      errorCount: 0,
     };
   }
 
@@ -235,6 +312,22 @@ export class MetricsStore {
       this.stats.highQueryRequests++;
       route.highQueryCount++;
     }
+
+    if (log.statusCode >= 400) {
+      route.errorCount = (route.errorCount || 0) + 1;
+    }
+  }
+
+  /**
+   * Cache hits and rate-limited requests skip routing, so they carry no route
+   * pattern. Remember the pattern each recent path matched to file them under it.
+   */
+  private rememberPattern(pathKey: string, pattern: string): void {
+    this.patternByPath.delete(pathKey); // re-insert as most recent
+    if (this.patternByPath.size >= MAX_PATTERN_PATHS) {
+      this.patternByPath.delete(this.patternByPath.keys().next().value!);
+    }
+    this.patternByPath.set(pathKey, pattern);
   }
 
   recordSlowRequest(): void {
@@ -259,13 +352,12 @@ export class MetricsStore {
     this.blockedHead = (this.blockedHead + 1) % MAX_BLOCKED_EVENTS;
     if (this.blockedCount < MAX_BLOCKED_EVENTS) this.blockedCount++;
 
-    if (!this.stats.routes[routeKey]) {
-      if (Object.keys(this.stats.routes).length >= this.maxRoutes) {
-        return; // Don't track rate limits for new routes if at capacity
-      }
-      this.stats.routes[routeKey] = this.createNewRouteStats();
-    }
-    this.stats.routes[routeKey].rateLimitHits++;
+    // Blocked requests never reach routing, so only a route already seen under
+    // the same key gets the hit; creating one here made empty phantom routes.
+    const pattern = this.patternByPath.get(routeKey);
+    const route =
+      this.stats.routes[pattern ? `${method} ${pattern}` : routeKey];
+    if (route) route.rateLimitHits++;
   }
 
   recordCompression(
@@ -290,6 +382,10 @@ export class MetricsStore {
     };
     this.compressedHead = (this.compressedHead + 1) % MAX_COMPRESSED_EVENTS;
     if (this.compressedCount < MAX_COMPRESSED_EVENTS) this.compressedCount++;
+
+    this.compressionTotals.responses++;
+    this.compressionTotals.originalBytes += originalSize;
+    this.compressionTotals.compressedBytes += compressedSize;
   }
 
   recordCacheHit(): void {
@@ -302,6 +398,10 @@ export class MetricsStore {
 
   setCacheSize(size: number): void {
     this.stats.cacheSize = size;
+  }
+
+  recordHealthCheck(result: HealthCheckResult): void {
+    this.lastHealthCheck = result;
   }
 
   /** Capture a point-in-time snapshot of metrics for history charts. */
@@ -332,7 +432,7 @@ export class MetricsStore {
       avgResponseTime,
       cpuPercent: this.currentCpuPercent,
       memoryUsed: Math.round(process.memoryUsage().heapUsed / 1024 / 1024), // MB
-      eventLoopLag: Math.round(this.histogram.mean / 1e6),
+      eventLoopLag: this.currentLag,
     };
 
     this.history[this.historyHead] = snapshot;
@@ -369,6 +469,16 @@ export class MetricsStore {
     return parts.join(" ");
   }
 
+  /** Nearest-rank percentiles of response time over the recent log buffer. */
+  private responseTimePercentiles() {
+    const times: number[] = [];
+    for (const log of this.logs) if (log) times.push(log.responseTime);
+    times.sort((a, b) => a - b);
+    const at = (p: number) =>
+      times.length ? times[Math.ceil((p / 100) * times.length) - 1] : 0;
+    return { p50: at(50), p95: at(95), p99: at(99), sampleSize: times.length };
+  }
+
   /** Get all metrics data for the dashboard. */
   getMetrics(): Metrics {
     const avgResponseTime =
@@ -381,6 +491,7 @@ export class MetricsStore {
 
     const metrics: Metrics = {
       uptime: Date.now() - this.stats.startTime,
+      startTime: this.stats.startTime,
       totalRequests: this.stats.totalRequests,
       avgResponseTime,
       slowRequests: this.stats.slowRequests,
@@ -389,14 +500,21 @@ export class MetricsStore {
       cacheHits: this.stats.cacheHits,
       cacheMisses: this.stats.cacheMisses,
       cacheHitRate: this.calculateCacheHitRate(),
-      cacheSize: 0, // Will be populated in index.ts if cache is enabled
+      cacheSize: this.stats.cacheSize,
       totalBytesSent: this.stats.totalBytesSent,
       avgResponseSize:
         this.stats.totalRequests > 0
           ? Math.round(this.stats.totalBytesSent / this.stats.totalRequests)
           : 0,
       insights: [], // Placeholder, filled below
-      eventLoopLag: Math.round(this.histogram.mean / 1e6),
+      loggingInfo: {
+        enabled: this.loggingConfig
+          ? this.loggingConfig.enabled !== false
+          : false,
+        fileEnabled: this.loggingConfig ? !!this.loggingConfig.file : false,
+        fileName: this.loggingConfig ? this.loggingConfig.file : undefined,
+      },
+      eventLoopLag: this.currentLag,
       memoryUsage: {
         rss: mem.rss,
         heapTotal: mem.heapTotal,
@@ -416,10 +534,38 @@ export class MetricsStore {
         uptimeFormatted: this.formatUptime(Date.now() - this.stats.startTime),
       },
       cpuUsage: {
-        user: 0,
-        system: 0,
+        user: this.processCpu.user,
+        system: this.processCpu.system,
         percent: this.currentCpuPercent,
       },
+      totalErrors: this.stats.totalErrors,
+      errorRate:
+        this.stats.totalRequests > 0
+          ? Math.round(
+              (this.stats.totalErrors / this.stats.totalRequests) * 1000,
+            ) / 10
+          : 0,
+      responseTimePercentiles: this.responseTimePercentiles(),
+      compression: {
+        ...this.compressionTotals,
+        bytesSaved: Math.max(
+          0,
+          this.compressionTotals.originalBytes -
+            this.compressionTotals.compressedBytes,
+        ),
+        ratio:
+          this.compressionTotals.originalBytes > 0
+            ? Math.round(
+                ((this.compressionTotals.originalBytes -
+                  this.compressionTotals.compressedBytes) /
+                  this.compressionTotals.originalBytes) *
+                  100,
+              )
+            : 0,
+      },
+      ...(this.features && { features: { ...this.features } }),
+      ...(this.settings && { settings: this.settings }),
+      ...(this.lastHealthCheck && { lastHealthCheck: this.lastHealthCheck }),
       statusCodes: { ...this.stats.statusCodes },
       routes: { ...this.stats.routes },
       recentLogs: this.getOrderedSlice<LogEntry>(
@@ -466,7 +612,8 @@ export class MetricsStore {
     this.stats.rateLimitHits = 0;
     this.stats.cacheHits = 0;
     this.stats.cacheMisses = 0;
-    this.stats.cacheSize = 0;
+    this.stats.totalBytesSent = 0;
+    // cacheSize is a gauge of the live cache, not a counter, so it survives a reset.
     this.stats.statusCodes = {};
     this.stats.routes = {};
     this.stats.startTime = Date.now();
@@ -486,8 +633,12 @@ export class MetricsStore {
       timestamp: Date.now(),
     };
     this.stats.totalErrors = 0;
-    this.histogram.disable();
-    this.histogram = monitorEventLoopDelay({ resolution: 10 });
-    this.histogram.enable();
+    this.compressionTotals = {
+      responses: 0,
+      originalBytes: 0,
+      compressedBytes: 0,
+    };
+    this.histogram.reset();
+    this.currentLag = 0;
   }
 }

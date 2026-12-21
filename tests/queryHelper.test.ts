@@ -59,6 +59,7 @@ describe("Query Helper Middleware", () => {
     const toolkit = performanceToolkit({
       queryHelper: { enabled: false },
       logging: { enabled: true, console: false },
+      dashboard: false,
     });
     app.use(toolkit.middleware);
 

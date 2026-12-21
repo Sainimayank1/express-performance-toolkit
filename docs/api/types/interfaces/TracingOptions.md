@@ -6,7 +6,7 @@
 
 # Interface: TracingOptions
 
-Defined in: [types.ts:121](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L121)
+Defined in: [types.ts:153](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L153)
 
 ## Properties
 
@@ -14,7 +14,7 @@ Defined in: [types.ts:121](https://github.com/Sainimayank1/express-performance-t
 
 > `optional` **enabled?**: `boolean`
 
-Defined in: [types.ts:122](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L122)
+Defined in: [types.ts:154](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L154)
 
 ***
 
@@ -22,4 +22,4 @@ Defined in: [types.ts:122](https://github.com/Sainimayank1/express-performance-t
 
 > `optional` **headerName?**: `string`
 
-Defined in: [types.ts:123](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L123)
+Defined in: [types.ts:155](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L155)

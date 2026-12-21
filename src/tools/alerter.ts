@@ -156,14 +156,18 @@ function buildGenericPayload(
   value: number,
   ruleId: string,
 ): object {
+  const comparator = rule.comparator ?? ">";
+  const description =
+    rule.message ||
+    `Metric ${rule.metric} is ${value.toFixed(2)} (threshold: ${comparator} ${rule.threshold})`;
   return {
     event: "ept.alert",
     rule: {
       id: ruleId,
       metric: rule.metric,
       threshold: rule.threshold,
-      comparator: rule.comparator ?? ">",
-      message: `${rule.message} \n Rule ID: \`${ruleId}\` | Powered by express-performance-toolkit`,
+      comparator,
+      message: `${description} \n Rule ID: \`${ruleId}\` | Powered by express-performance-toolkit`,
     },
     value,
     timestamp: Date.now(),
@@ -188,6 +192,15 @@ function buildPayload(
 }
 
 // ─── HTTP Dispatch ───────────────────────────────────────────────────
+
+/** Webhook URLs carry secrets in their path or query, so logs only show the origin. */
+function describeUrl(url: string): string {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return "[invalid URL]";
+  }
+}
 
 /**
  * Fire-and-forget HTTP POST to a webhook URL.
@@ -217,7 +230,7 @@ function sendWebhook(url: string, payload: object): void {
 
       req.on("error", (err) => {
         console.error(
-          `[Express Performance Toolkit] Alert webhook failed (${url}): ${err.message}`,
+          `[Express Performance Toolkit] Alert webhook failed (${describeUrl(url)}): ${err.message}`,
         );
       });
 
@@ -229,7 +242,7 @@ function sendWebhook(url: string, payload: object): void {
       req.end();
     } catch (err) {
       console.error(
-        `[Express Performance Toolkit] Alert dispatch error: ${(err as Error).message}`,
+        `[Express Performance Toolkit] Alert dispatch error (${describeUrl(url)}): ${(err as Error).message}`,
       );
     }
   });
@@ -284,12 +297,35 @@ export function createAlertManager(
   store: MetricsStore,
   options: AlertOptions,
 ): AlertManager {
-  const {
-    rules,
-    webhooks = [],
-    onAlert,
-    intervalMs = DEFAULT_ALERT_INTERVAL_MS,
-  } = options;
+  const { onAlert, intervalMs = DEFAULT_ALERT_INTERVAL_MS } = options;
+
+  // Validate config up front: a bad rule or an unset env var in `webhooks`
+  // would otherwise throw inside the timer and crash the process.
+  const rawRules: unknown[] = Array.isArray(options.rules) ? options.rules : [];
+  const rules = rawRules.filter(
+    (r): r is AlertRule =>
+      typeof (r as AlertRule)?.metric === "string" &&
+      typeof (r as AlertRule)?.threshold === "number",
+  );
+  if (rules.length === 0 || rules.length < rawRules.length) {
+    console.warn(
+      `[Express Performance Toolkit] Alerts: ${rules.length} valid rule(s), ${rawRules.length - rules.length} ignored. Each rule needs a string "metric" and a numeric "threshold".`,
+    );
+  }
+
+  const rawWebhooks: unknown[] = Array.isArray(options.webhooks)
+    ? options.webhooks
+    : [];
+  const webhooks = rawWebhooks.filter(
+    (w): w is string | WebhookConfig =>
+      (typeof w === "string" && w.length > 0) ||
+      typeof (w as WebhookConfig)?.url === "string",
+  );
+  if (webhooks.length < rawWebhooks.length) {
+    console.warn(
+      `[Express Performance Toolkit] Alerts: ignored ${rawWebhooks.length - webhooks.length} empty or invalid webhook(s).`,
+    );
+  }
 
   /**
    * Tracks which rule IDs are currently in a BREACHED state.
@@ -339,7 +375,16 @@ export function createAlertManager(
 
   function start(): void {
     if (intervalHandle !== null) return; // Already running
-    intervalHandle = setInterval(check, intervalMs);
+    // An exception thrown inside a timer would crash the host app.
+    intervalHandle = setInterval(() => {
+      try {
+        check();
+      } catch (err) {
+        console.error(
+          `[Express Performance Toolkit] Alert check failed: ${(err as Error).message}`,
+        );
+      }
+    }, intervalMs);
     // Don't keep the process alive just for alerts
     if (intervalHandle.unref) intervalHandle.unref();
   }

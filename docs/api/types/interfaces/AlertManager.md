@@ -6,7 +6,7 @@
 
 # Interface: AlertManager
 
-Defined in: [types.ts:210](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L210)
+Defined in: [types.ts:242](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L242)
 
 ## Methods
 
@@ -14,7 +14,7 @@ Defined in: [types.ts:210](https://github.com/Sainimayank1/express-performance-t
 
 > **check**(): `void`
 
-Defined in: [types.ts:216](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L216)
+Defined in: [types.ts:248](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L248)
 
 Manually trigger a metric check (useful for testing)
 
@@ -28,7 +28,7 @@ Manually trigger a metric check (useful for testing)
 
 > **start**(): `void`
 
-Defined in: [types.ts:212](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L212)
+Defined in: [types.ts:244](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L244)
 
 Start the periodic polling interval
 
@@ -42,7 +42,7 @@ Start the periodic polling interval
 
 > **stop**(): `void`
 
-Defined in: [types.ts:214](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L214)
+Defined in: [types.ts:246](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L246)
 
 Stop the periodic polling interval
 

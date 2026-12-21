@@ -8,4 +8,4 @@
 
 > **WebhookFormat** = *typeof* `WEBHOOK_FORMAT`\[keyof *typeof* `WEBHOOK_FORMAT`\]
 
-Defined in: [types.ts:165](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L165)
+Defined in: [types.ts:197](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L197)

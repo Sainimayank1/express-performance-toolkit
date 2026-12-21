@@ -31,6 +31,17 @@ describe("MetricsStore", () => {
     expect(metrics.avgResponseTime).toBe(150);
   });
 
+  it("should store body and error properties in log entries", () => {
+    const body = { name: "John Doe", age: 30 };
+    const error = { message: "Internal Server Error", name: "Error" };
+    store.recordLog(makeEntry({ body, error }));
+
+    const metrics = store.getMetrics();
+    const lastLog = metrics.recentLogs[0];
+    expect(lastLog.body).toEqual(body);
+    expect(lastLog.error).toEqual(error);
+  });
+
   it("should enforce ring buffer max size", () => {
     for (let i = 0; i < 10; i++) {
       store.recordLog(makeEntry({ responseTime: i * 10 }));
@@ -166,5 +177,167 @@ describe("MetricsStore", () => {
       const metrics = store.getMetrics();
       expect(metrics.history.length).toBe(0);
     });
+  });
+});
+
+describe("MetricsStore route keys, gauges and reset", () => {
+  let store: MetricsStore;
+  beforeEach(() => {
+    store = new MetricsStore();
+  });
+  afterEach(() => store.close());
+
+  const entry = (overrides: Partial<LogEntry> = {}): LogEntry => ({
+    method: "GET",
+    path: "/a",
+    statusCode: 200,
+    responseTime: 5,
+    timestamp: Date.now(),
+    bytesSent: 10,
+    slow: false,
+    cached: false,
+    ...overrides,
+  });
+
+  it("keys routes without the query string", () => {
+    store.recordLog(entry({ path: "/search?q=1" }));
+    store.recordLog(entry({ path: "/search?q=2" }));
+    expect(Object.keys(store.getMetrics().routes)).toEqual(["GET /search"]);
+  });
+
+  it("buckets unmatched 404s into one route", () => {
+    store.recordLog(entry({ path: "/wp-admin", statusCode: 404 }));
+    store.recordLog(entry({ path: "/.env", statusCode: 404 }));
+    expect(Object.keys(store.getMetrics().routes)).toEqual(["GET [unmatched]"]);
+  });
+
+  it("counts rate-limit hits without creating empty routes", () => {
+    store.recordRateLimitHit("GET /x/1", "1.2.3.4", "GET", "/x/1");
+    expect(store.getMetrics().routes).toEqual({});
+
+    store.recordLog(entry({ path: "/x/1" }));
+    store.recordRateLimitHit("GET /x/1", "1.2.3.4", "GET", "/x/1");
+    const metrics = store.getMetrics();
+    expect(metrics.routes["GET /x/1"].rateLimitHits).toBe(1);
+    expect(metrics.rateLimitHits).toBe(2);
+  });
+
+  it("reports the cache size gauge and keeps it across reset", () => {
+    store.setCacheSize(3);
+    expect(store.getMetrics().cacheSize).toBe(3);
+    store.reset();
+    expect(store.getMetrics().cacheSize).toBe(3);
+  });
+
+  it("reset clears totalBytesSent", () => {
+    store.recordLog(entry({ bytesSent: 500 }));
+    store.reset();
+    expect(store.getMetrics().totalBytesSent).toBe(0);
+  });
+
+  it("reports near-zero event loop lag when idle (not the 10ms resolution)", async () => {
+    await new Promise((r) => setTimeout(r, 250));
+    (store as any).sampleEventLoopLag();
+    expect(store.getMetrics().eventLoopLag).toBeLessThan(8);
+  });
+});
+
+describe("MetricsStore error, latency, compression and CPU metrics", () => {
+  let store: MetricsStore;
+  beforeEach(() => {
+    store = new MetricsStore();
+  });
+  afterEach(() => store.close());
+
+  const entry = (overrides: Partial<LogEntry> = {}): LogEntry => ({
+    method: "GET",
+    path: "/a",
+    statusCode: 200,
+    responseTime: 5,
+    timestamp: Date.now(),
+    bytesSent: 10,
+    slow: false,
+    cached: false,
+    ...overrides,
+  });
+
+  it("counts errors overall and per route", () => {
+    store.recordLog(entry({ statusCode: 200 }));
+    store.recordLog(entry({ statusCode: 500 }));
+    store.recordLog(entry({ statusCode: 200 }));
+    const metrics = store.getMetrics();
+    expect(metrics.totalErrors).toBe(1);
+    expect(metrics.errorRate).toBe(33.3);
+    expect(metrics.routes["GET /a"].errorCount).toBe(1);
+  });
+
+  it("computes nearest-rank response time percentiles", () => {
+    expect(store.getMetrics().responseTimePercentiles).toEqual({
+      p50: 0,
+      p95: 0,
+      p99: 0,
+      sampleSize: 0,
+    });
+    for (let ms = 100; ms >= 1; ms--) {
+      store.recordLog(entry({ responseTime: ms }));
+    }
+    expect(store.getMetrics().responseTimePercentiles).toEqual({
+      p50: 50,
+      p95: 95,
+      p99: 99,
+      sampleSize: 100,
+    });
+  });
+
+  it("totals compression beyond the 100-event list, and resets them", () => {
+    for (let i = 0; i < 150; i++)
+      store.recordCompression("/a", "GET", 1000, 250);
+    const { compression, compressedEvents } = store.getMetrics();
+    expect(compressedEvents).toHaveLength(100);
+    expect(compression).toEqual({
+      responses: 150,
+      originalBytes: 150_000,
+      compressedBytes: 37_500,
+      bytesSaved: 112_500,
+      ratio: 75,
+    });
+    store.reset();
+    expect(store.getMetrics().compression?.responses).toBe(0);
+  });
+
+  it("reports this process's CPU use", () => {
+    const end = Date.now() + 200;
+    while (Date.now() < end); // keep the CPU busy
+    (store as any).calculateCpuUsage();
+    const { cpuUsage } = store.getMetrics();
+    expect(cpuUsage.user + cpuUsage.system).toBeGreaterThan(20);
+  });
+
+  it("omits feature flags when used outside performanceToolkit()", () => {
+    expect(store.getMetrics().features).toBeUndefined();
+  });
+});
+
+describe("MetricsStore log ids", () => {
+  it("gives every log a unique id that keeps counting across resets", () => {
+    const store = new MetricsStore();
+    const log = () =>
+      store.recordLog({
+        method: "GET",
+        path: "/a",
+        statusCode: 200,
+        responseTime: 1,
+        timestamp: 1000, // same millisecond on purpose
+        bytesSent: 0,
+        slow: false,
+        cached: false,
+      });
+    log();
+    log();
+    store.reset();
+    log();
+    expect(store.getMetrics().recentLogs.map((l) => l.id)).toEqual([3]);
+    expect(store.getMetrics().startTime).toBeLessThanOrEqual(Date.now());
+    store.close();
   });
 });

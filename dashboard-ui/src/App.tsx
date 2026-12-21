@@ -1,224 +1,159 @@
-import { useState, useEffect } from "react";
-import {
-  AlertTriangle,
-  Zap,
-  LogOut,
-  LayoutDashboard,
-  Route,
-  Bell,
-  Terminal,
-} from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { WifiOff } from "lucide-react";
+import { api, setUnauthorizedHandler } from "./api";
 import { useMetrics } from "./hooks/useMetrics";
-import { formatUptime } from "./utils/formatters";
+import { useHashRoute } from "./hooks/useHashRoute";
 import { Login } from "./components/Login";
-import { ThemeToggle } from "./components/ThemeToggle";
-import { downloadJSON } from "./utils/exportUtils";
-import { Download } from "lucide-react";
-
-// Pages
+import { Shell } from "./components/Shell";
+import { ConfirmDialog } from "./components/ui";
+import { fTime } from "./utils/format";
 import { OverviewPage } from "./pages/OverviewPage";
 import { RoutesPage } from "./pages/RoutesPage";
-import { InsightsPage } from "./pages/InsightsPage";
 import { LogsPage } from "./pages/LogsPage";
+import { TrafficPage } from "./pages/TrafficPage";
+import { ResourcesPage } from "./pages/ResourcesPage";
+import { InsightsPage } from "./pages/InsightsPage";
 
-type PageType = "overview" | "routes" | "insights" | "logs";
+type Auth = "checking" | "unreachable" | "signedOut" | "signedIn";
+type Theme = "light" | "dark";
+
+const initialTheme = (): Theme => {
+  const saved = localStorage.getItem("ept-theme");
+  if (saved === "light" || saved === "dark") return saved;
+  return window.matchMedia("(prefers-color-scheme: light)").matches
+    ? "light"
+    : "dark";
+};
 
 export default function App() {
-  const [activePage, setActivePage] = useState<PageType>("overview");
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
-  const [isAuthRequired, setIsAuthRequired] = useState(false);
-  const [readInsightKeys, setReadInsightKeys] = useState<Set<string>>(new Set());
-  const [theme, setTheme] = useState<"light" | "dark">(() => {
-    const saved = localStorage.getItem("ept-theme");
-    return (saved as "light" | "dark") || "dark";
-  });
+  const page = useHashRoute();
+  const [auth, setAuth] = useState<Auth>("checking");
+  const [authRequired, setAuthRequired] = useState(false);
+  const [theme, setTheme] = useState<Theme>(initialTheme);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [resetError, setResetError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const { data, error, updatedAt, refresh } = useMetrics(auth === "signedIn");
 
   useEffect(() => {
-    document.documentElement.setAttribute("data-theme", theme);
+    document.documentElement.dataset.theme = theme;
     localStorage.setItem("ept-theme", theme);
   }, [theme]);
 
-  const toggleTheme = () => {
-    setTheme((prev) => (prev === "light" ? "dark" : "light"));
-  };
-
-  const markInsightRead = (key: string) => {
-    setReadInsightKeys((prev) => {
-      const next = new Set(prev);
-      next.add(key);
-      return next;
-    });
-  };
-
-  const { data, history, error } = useMetrics(
-    isAuthenticated === true || (isAuthenticated !== null && !isAuthRequired),
-  );
-
-  const checkAuth = async () => {
-    try {
-      const resp = await fetch("./api/auth-check");
-      if (!resp.ok) throw new Error("Auth check failed");
-      const authData = await resp.json();
-      setIsAuthenticated(authData.authenticated);
-      setIsAuthRequired(authData.required);
-    } catch (err) {
-      console.error("Auth check failed", err);
-    }
-  };
-
-  const handleLogout = async () => {
-    try {
-      await fetch("./api/logout", { method: "POST" });
-      setIsAuthenticated(false);
-    } catch (err) {
-      console.error("Logout failed", err);
-    }
-  };
-
   useEffect(() => {
-    checkAuth();
+    document.title = `${page[0].toUpperCase()}${page.slice(1)} · EPT`;
+  }, [page]);
+
+  const checkAuth = useCallback(async () => {
+    try {
+      const r = await api<{ authenticated: boolean; required: boolean }>(
+        "auth-check",
+      );
+      setAuthRequired(r.required);
+      setAuth(r.authenticated ? "signedIn" : "signedOut");
+    } catch {
+      setAuth("unreachable");
+    }
   }, []);
 
   useEffect(() => {
-    if (String(error) === "Unauthorized" && isAuthenticated !== false) {
-      checkAuth();
+    setUnauthorizedHandler(() => setAuth("signedOut"));
+    checkAuth();
+  }, [checkAuth]);
+
+  const reset = async () => {
+    setBusy(true);
+    setResetError(null);
+    try {
+      await api("reset", { method: "POST" });
+      setConfirmReset(false);
+      refresh();
+    } catch (e) {
+      setResetError((e as Error).message);
+    } finally {
+      setBusy(false);
     }
-  }, [error, isAuthenticated]);
+  };
 
-  if (isAuthRequired && isAuthenticated === false) {
-    return <Login onLoginSuccess={() => setIsAuthenticated(true)} />;
+  const signOut = async () => {
+    await api("logout", { method: "POST" }).catch(() => {});
+    setAuth("signedOut");
+  };
+
+  if (auth === "checking") {
+    return <div class="center-state">Connecting…</div>;
   }
-
-  if (error && String(error) !== "Unauthorized") {
+  if (auth === "unreachable") {
     return (
-      <div className="dashboard-wrapper centered">
-        <div className="panel error-state">
-          <AlertTriangle size={48} stroke="var(--accent-rose)" />
-          <h2>Connection Lost</h2>
-          <p>
-            Unable to connect to the Performance API. Ensure your Express server
-            is running.
-          </p>
+      <div class="center-state">
+        <div>
+          <p>Can't reach the dashboard API. Check that the app is running.</p>
+          <button
+            type="button"
+            class="btn"
+            onClick={() => {
+              setAuth("checking");
+              checkAuth();
+            }}
+          >
+            Try again
+          </button>
         </div>
       </div>
     );
   }
-
-  if (!data || isAuthenticated === null)
+  if (auth === "signedOut") {
+    return <Login onSuccess={() => setAuth("signedIn")} />;
+  }
+  if (!data) {
     return (
-      <div className="dashboard-wrapper empty-state">Connecting to API...</div>
+      <div class="center-state" role="status">
+        {error
+          ? `Can't load metrics: ${error.message}. Retrying…`
+          : "Loading metrics…"}
+      </div>
     );
+  }
 
-  const renderPage = () => {
-    switch (activePage) {
-      case "overview":
-        return <OverviewPage data={data} history={history} />;
-      case "routes":
-        return <RoutesPage data={data} />;
-      case "insights":
-        return (
-          <InsightsPage
-            data={data}
-            readKeys={readInsightKeys}
-            onMarkRead={markInsightRead}
-          />
-        );
-      case "logs":
-        return <LogsPage data={data} />;
-      default:
-        return <OverviewPage data={data} history={history} />;
-    }
-  };
+  const banner = error && (
+    <div class="banner" role="status">
+      <WifiOff size={16} aria-hidden="true" />
+      Can't reach the server. Retrying; showing data from{" "}
+      {updatedAt ? fTime(updatedAt) : "earlier"}.
+    </div>
+  );
 
   return (
-    <>
-      <nav className="navbar animate-in">
-        <div
-          className="brand"
-          onClick={() => setActivePage("overview")}
-          style={{ cursor: "pointer" }}
-        >
-          <div className="brand-icon">
-            <Zap size={18} />
-          </div>
-          <div className="brand-title">
-            Express <span>Performance</span> Toolkit
-          </div>
-        </div>
-
-        <div className="nav-links">
-          <button
-            className={`nav-link ${activePage === "overview" ? "active" : ""}`}
-            onClick={() => setActivePage("overview")}
-          >
-            <LayoutDashboard size={16} /> Overview
-          </button>
-          <button
-            className={`nav-link ${activePage === "routes" ? "active" : ""}`}
-            onClick={() => setActivePage("routes")}
-          >
-            <Route size={16} /> Routes
-          </button>
-          <button
-            className={`nav-link ${activePage === "insights" ? "active" : ""}`}
-            onClick={() => setActivePage("insights")}
-          >
-            <Bell size={16} /> Insights
-            {data.insights.filter((i) => !readInsightKeys.has(i.key)).length > 0 && (
-              <span className="badge">
-                {data.insights.filter((i) => !readInsightKeys.has(i.key)).length}
-              </span>
-            )}
-          </button>
-          <button
-            className={`nav-link ${activePage === "logs" ? "active" : ""}`}
-            onClick={() => setActivePage("logs")}
-          >
-            <Terminal size={16} /> Logs
-          </button>
-        </div>
-
-        <div className="nav-actions">
-          <div className="live-indicator hide-mobile">
-            <div className="pulse-dot"></div> Live
-            <span className="uptime-mono">{formatUptime(data.uptime)}</span>
-          </div>
-          <div className="live-indicator">
-            <span>Lag</span>
-            <span
-              className="lag-mono"
-              style={{
-                color:
-                  data.eventLoopLag > 100
-                    ? "var(--accent-rose)"
-                    : "var(--accent-emerald)",
-              }}
-            >
-              {data.eventLoopLag}ms
-            </span>
-          </div>
-          <button
-            className="nav-btn"
-            onClick={() => downloadJSON(data, `ept-metrics-${new Date().getTime()}`)}
-            title="Export Metrics as JSON"
-            style={{ padding: '6px' }}
-          >
-            <Download size={16} />
-          </button>
-          <ThemeToggle theme={theme} onToggle={toggleTheme} />
-          {isAuthRequired && (
-            <button
-              className="nav-btn logout-btn"
-              onClick={handleLogout}
-              title="Logout"
-            >
-              <LogOut size={16} />
-            </button>
-          )}
-        </div>
-      </nav>
-
-      <div className="dashboard-wrapper">{renderPage()}</div>
-    </>
+    <Shell
+      page={page}
+      data={data}
+      connected={!error}
+      updatedAt={updatedAt}
+      banner={banner}
+      theme={theme}
+      onToggleTheme={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}
+      onReset={() => setConfirmReset(true)}
+      onSignOut={authRequired ? signOut : undefined}
+    >
+      {page === "overview" && <OverviewPage data={data} />}
+      {page === "routes" && <RoutesPage data={data} />}
+      {page === "logs" && <LogsPage data={data} />}
+      {page === "traffic" && <TrafficPage data={data} refresh={refresh} />}
+      {page === "resources" && <ResourcesPage data={data} />}
+      {page === "insights" && <InsightsPage data={data} />}
+      <ConfirmDialog
+        open={confirmReset}
+        title="Reset all metrics?"
+        message="Counters, route stats, logs and history are cleared for everyone using this dashboard. The cache itself is kept."
+        confirmLabel={busy ? "Resetting…" : "Reset metrics"}
+        busy={busy}
+        error={resetError}
+        onConfirm={reset}
+        onCancel={() => {
+          setConfirmReset(false);
+          setResetError(null);
+        }}
+      />
+    </Shell>
   );
 }

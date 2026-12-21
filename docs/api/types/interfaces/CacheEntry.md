@@ -6,7 +6,7 @@
 
 # Interface: CacheEntry
 
-Defined in: [types.ts:375](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L375)
+Defined in: [types.ts:479](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L479)
 
 ## Properties
 
@@ -14,7 +14,7 @@ Defined in: [types.ts:375](https://github.com/Sainimayank1/express-performance-t
 
 > **body**: `string` \| `Buffer`\<`ArrayBufferLike`\>
 
-Defined in: [types.ts:376](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L376)
+Defined in: [types.ts:480](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L480)
 
 ***
 
@@ -22,7 +22,7 @@ Defined in: [types.ts:376](https://github.com/Sainimayank1/express-performance-t
 
 > **contentType**: `string` \| `undefined`
 
-Defined in: [types.ts:378](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L378)
+Defined in: [types.ts:482](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L482)
 
 ***
 
@@ -30,4 +30,4 @@ Defined in: [types.ts:378](https://github.com/Sainimayank1/express-performance-t
 
 > **statusCode**: `number`
 
-Defined in: [types.ts:377](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L377)
+Defined in: [types.ts:481](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L481)

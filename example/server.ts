@@ -14,7 +14,7 @@ const GENERIC_WEBHOOK = process.env.WEBHOOK_URL;
 const ALERT_RESPONSE_TIME = Number(process.env.ALERT_RESPONSE_TIME_MS) || 800;
 
 // Build webhooks array — only includes entries that are set in .env
-const webhooks: (string | { url: string; format: WebhookFormat })[] = [];
+const webhooks: (string | { url: string; format: WebhookFormat; })[] = [];
 if (SLACK_WEBHOOK) webhooks.push({ url: SLACK_WEBHOOK, format: "slack" });
 if (DISCORD_WEBHOOK) webhooks.push({ url: DISCORD_WEBHOOK, format: "discord" });
 if (GENERIC_WEBHOOK) webhooks.push(GENERIC_WEBHOOK);
@@ -45,6 +45,7 @@ const toolkit = performanceToolkit({
     file: "logs/performance.log",
     rotation: true,
     maxDays: 7,
+    captureBody: true, // demo only: shows redacted request bodies in the dashboard
   },
   queryHelper: {
     enabled: true,
@@ -58,11 +59,16 @@ const toolkit = performanceToolkit({
   dashboard: {
     enabled: true,
     path: "/ept",
-    auth: { username: "admin", password: "admin" },
+    // Set EPT_PASSWORD (and optionally EPT_USER) in .env; without it the dashboard stays locked.
+    auth:
+    {
+      username: process.env.EPT_USER || "admin",
+      password: process.env.EPT_PASSWORD || 'admin',
+    },
     exporter: {
       enabled: true,
       path: "/metrics",
-      requireAuth: false,
+      token: process.env.EPT_METRICS_TOKEN, // scrape with Authorization: Bearer <token>
     },
   },
   // Health check — standalone at GET /health (no auth required)
@@ -74,41 +80,41 @@ const toolkit = performanceToolkit({
   alerts:
     webhooks.length > 0
       ? {
-          webhooks,
-          intervalMs: 10_000, // check metrics every 10s (use 60s in prod)
-          rules: [
-            {
-              metric: "avgResponseTime",
-              threshold: ALERT_RESPONSE_TIME,
-              comparator: ">",
-              message: `🔥 Slow API detected! avgResponseTime exceeded ${ALERT_RESPONSE_TIME}ms`,
-            },
-            {
-              metric: "memoryUsage.heapPressure",
-              threshold: 85,
-              comparator: ">=",
-              message: "⚠️ High memory pressure — heap usage above 85%",
-            },
-            {
-              metric: "cpuUsage.percent",
-              threshold: 80,
-              comparator: ">=",
-              message: "🖥️ CPU running hot — usage above 80%",
-            },
-          ] as AlertRule[],
-          onAlert: (rule: AlertRule, value: number) => {
-            console.log(`\n  🚨 ALERT FIRED`);
-            console.log(`     Metric:    ${rule.metric}`);
-            console.log(`     Value:     ${value.toFixed(2)}`);
-            console.log(
-              `     Threshold: ${rule.comparator ?? ">"} ${rule.threshold}`,
-            );
-            console.log(
-              `     Message:   ${rule.message ?? "threshold breached"}`,
-            );
-            console.log(`     Sent to:   ${webhooks.length} webhook(s)\n`);
+        webhooks,
+        intervalMs: 10_000, // check metrics every 10s (use 60s in prod)
+        rules: [
+          {
+            metric: "avgResponseTime",
+            threshold: ALERT_RESPONSE_TIME,
+            comparator: ">",
+            message: `🔥 Slow API detected! avgResponseTime exceeded ${ALERT_RESPONSE_TIME}ms`,
           },
-        }
+          {
+            metric: "memoryUsage.heapPressure",
+            threshold: 85,
+            comparator: ">=",
+            message: "⚠️ High memory pressure — heap usage above 85%",
+          },
+          {
+            metric: "cpuUsage.percent",
+            threshold: 80,
+            comparator: ">=",
+            message: "🖥️ CPU running hot — usage above 80%",
+          },
+        ] as AlertRule[],
+        onAlert: (rule: AlertRule, value: number) => {
+          console.log(`\n  🚨 ALERT FIRED`);
+          console.log(`     Metric:    ${rule.metric}`);
+          console.log(`     Value:     ${value.toFixed(2)}`);
+          console.log(
+            `     Threshold: ${rule.comparator ?? ">"} ${rule.threshold}`,
+          );
+          console.log(
+            `     Message:   ${rule.message ?? "threshold breached"}`,
+          );
+          console.log(`     Sent to:   ${webhooks.length} webhook(s)\n`);
+        },
+      }
       : undefined,
 });
 
@@ -260,5 +266,6 @@ app.listen(PORT, () => {
   console.log(`    GET  /api/large      → compressed`);
   console.log(`    GET  /api/bruteforce → rate limited`);
   console.log(`    GET  /health         → health check`);
+  console.log(`    GET  /error         → error`);
   console.log("");
 });

@@ -6,7 +6,7 @@
 
 # Interface: DashboardOptions
 
-Defined in: [types.ts:87](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L87)
+Defined in: [types.ts:97](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L97)
 
 ## Properties
 
@@ -14,9 +14,11 @@ Defined in: [types.ts:87](https://github.com/Sainimayank1/express-performance-to
 
 > `optional` **auth?**: [`DashboardAuthOptions`](DashboardAuthOptions.md) \| `null`
 
-Defined in: [types.ts:93](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L93)
+Defined in: [types.ts:107](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L107)
 
-Authentication settings. Pass null to explicitly disable auth.
+Dashboard credentials. There are no built-in credentials: if this is omitted
+the dashboard responds 403 until it is set. Pass `null` to explicitly disable
+authentication (anyone who can reach the dashboard path can read it).
 
 ***
 
@@ -24,7 +26,7 @@ Authentication settings. Pass null to explicitly disable auth.
 
 > `optional` **enabled?**: `boolean`
 
-Defined in: [types.ts:89](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L89)
+Defined in: [types.ts:99](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L99)
 
 Enable dashboard (default: true)
 
@@ -34,7 +36,7 @@ Enable dashboard (default: true)
 
 > `optional` **exporter?**: [`MetricsExporterOptions`](MetricsExporterOptions.md)
 
-Defined in: [types.ts:98](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L98)
+Defined in: [types.ts:112](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L112)
 
 Prometheus / OTEL metrics export configuration.
 If enabled, metrics will be exposed at `${dashboardPath}/metrics`.
@@ -45,6 +47,6 @@ If enabled, metrics will be exposed at `${dashboardPath}/metrics`.
 
 > `optional` **path?**: `string`
 
-Defined in: [types.ts:91](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L91)
+Defined in: [types.ts:101](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L101)
 
 Dashboard mount path (default: '/ept')

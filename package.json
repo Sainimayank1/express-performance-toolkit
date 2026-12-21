@@ -1,6 +1,6 @@
 {
   "name": "express-performance-toolkit",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "A powerful Express middleware that automatically optimizes your app with request caching, response compression, slow API detection, and a real-time performance dashboard.",
   "repository": {
     "type": "git",
@@ -61,11 +61,14 @@
   "contributors": [
     "Mayank Saini <mayanksaini4455@gmail.com>"
   ],
-  "license": "MIT",
+  "license": "GPL-3.0-only",
   "dependencies": {
-    "compression": "^1.7.4",
+    "compression": "^1.8.2",
     "ioredis": "^5.10.1",
     "on-finished": "^2.4.1"
+  },
+  "engines": {
+    "node": ">=20"
   },
   "peerDependencies": {
     "express": ">=4.0.0"

@@ -6,7 +6,7 @@
 
 # Interface: LRUCacheEntry\<T\>
 
-Defined in: [types.ts:381](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L381)
+Defined in: [types.ts:485](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L485)
 
 ## Type Parameters
 
@@ -20,7 +20,7 @@ Defined in: [types.ts:381](https://github.com/Sainimayank1/express-performance-t
 
 > **createdAt**: `number`
 
-Defined in: [types.ts:383](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L383)
+Defined in: [types.ts:487](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L487)
 
 ***
 
@@ -28,4 +28,4 @@ Defined in: [types.ts:383](https://github.com/Sainimayank1/express-performance-t
 
 > **value**: `T`
 
-Defined in: [types.ts:382](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L382)
+Defined in: [types.ts:486](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L486)

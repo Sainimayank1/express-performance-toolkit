@@ -278,6 +278,34 @@ describe("AlertManager", () => {
   });
 });
 
+describe("generic webhook payload", () => {
+  it("describes the alert when the rule has no message", async () => {
+    const http = require("http");
+    const received = new Promise<any>((resolve) => {
+      const server = http.createServer((req: any, res: any) => {
+        let body = "";
+        req.on("data", (c: Buffer) => (body += c));
+        req.on("end", () => {
+          res.end("ok");
+          server.close();
+          resolve(JSON.parse(body));
+        });
+      });
+      server.listen(0, () => {
+        const store = makeMockStore({ avgResponseTime: 9000 });
+        createAlertManager(store, {
+          webhooks: [`http://127.0.0.1:${server.address().port}/hook`],
+          rules: [{ metric: "avgResponseTime", threshold: 5000 }],
+        }).check();
+      });
+    });
+
+    const payload = await received;
+    expect(payload.rule.message).not.toContain("undefined");
+    expect(payload.rule.message).toContain("avgResponseTime");
+  });
+});
+
 // ─── Integration Tests ────────────────────────────────────────────────
 
 describe("Alert integration with performanceToolkit", () => {
@@ -316,5 +344,73 @@ describe("Alert integration with performanceToolkit", () => {
     });
 
     expect(toolkit.alerter).toBeNull();
+  });
+});
+
+// ─── Config Validation & Secret Handling ──────────────────────────────
+
+describe("AlertManager config safety", () => {
+  let warn: jest.SpyInstance;
+  beforeEach(() => {
+    warn = jest.spyOn(console, "warn").mockImplementation(() => {});
+  });
+  afterEach(() => warn.mockRestore());
+
+  it("should not throw when rules are missing (alerts: true)", () => {
+    const toolkit = performanceToolkit({
+      logging: false,
+      dashboard: false,
+      alerts: true as any,
+    });
+    expect(() => toolkit.alerter!.check()).not.toThrow();
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining("0 valid rule(s)"),
+    );
+    toolkit.alerter!.stop();
+  });
+
+  it("should skip invalid rules and keep valid ones", () => {
+    const onAlert = jest.fn();
+    const store = makeMockStore({ avgResponseTime: 9000 });
+    const alerter = createAlertManager(store, {
+      rules: [
+        { metric: "avgResponseTime", threshold: 5000 },
+        { threshold: 1 } as any,
+        null as any,
+      ],
+      onAlert,
+    });
+    expect(() => alerter.check()).not.toThrow();
+    expect(onAlert).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("2 ignored"));
+  });
+
+  it("should ignore unset webhook entries instead of crashing on breach", () => {
+    const store = makeMockStore({ avgResponseTime: 9000 });
+    const alerter = createAlertManager(store, {
+      // e.g. [process.env.SLACK_WEBHOOK_URL] with the variable unset
+      webhooks: [undefined as any, ""],
+      rules: [{ metric: "avgResponseTime", threshold: 5000 }],
+    });
+    expect(() => alerter.check()).not.toThrow();
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining("ignored 2 empty or invalid webhook(s)"),
+    );
+  });
+
+  it("should not print the webhook path (secret) when delivery fails", async () => {
+    const error = jest.spyOn(console, "error").mockImplementation(() => {});
+    const store = makeMockStore({ avgResponseTime: 9000 });
+    const alerter = createAlertManager(store, {
+      webhooks: ["http://127.0.0.1:1/services/T000/SECRET-TOKEN"],
+      rules: [{ metric: "avgResponseTime", threshold: 5000 }],
+    });
+    alerter.check();
+
+    await new Promise((r) => setTimeout(r, 200));
+    const logged = error.mock.calls.map((c) => String(c[0])).join("\n");
+    expect(logged).toContain("Alert webhook failed (http://127.0.0.1:1)");
+    expect(logged).not.toContain("SECRET-TOKEN");
+    error.mockRestore();
   });
 });

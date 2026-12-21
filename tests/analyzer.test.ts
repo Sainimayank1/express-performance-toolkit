@@ -142,4 +142,49 @@ describe("Smart Insights Engine", () => {
       insights.some((i: Insight) => i.title.includes("Low Cache Hit Rate")),
     ).toBe(true);
   });
+  it("computes block rate over all attempts (never Infinity)", () => {
+    const metrics: Metrics = {
+      ...mockMetrics,
+      routes: {
+        "GET /api/blocked": {
+          count: 0,
+          totalTime: 0,
+          avgTime: 0,
+          slowCount: 0,
+          highQueryCount: 0,
+          rateLimitHits: 5,
+          totalBytes: 0,
+          avgSize: 0,
+        },
+      },
+    };
+
+    const insight = analyzeMetrics(metrics).find((i: Insight) =>
+      i.title.includes("Rate Limiting"),
+    );
+    expect(insight?.message).toContain("(100%)");
+  });
+
+  it("points N+1 advice at req.ept.trackQuery()", () => {
+    const metrics: Metrics = {
+      ...mockMetrics,
+      routes: {
+        "GET /api/n-plus-one": {
+          count: 10,
+          totalTime: 1000,
+          avgTime: 100,
+          slowCount: 0,
+          highQueryCount: 10,
+          rateLimitHits: 0,
+          totalBytes: 1000,
+          avgSize: 100,
+        },
+      },
+    };
+    const detail = analyzeMetrics(metrics)
+      .map((i: Insight) => i.detail)
+      .join("\n");
+    expect(detail).toContain("req.ept.trackQuery()");
+    expect(detail).not.toContain("perfToolkit");
+  });
 });

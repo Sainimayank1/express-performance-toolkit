@@ -26,6 +26,8 @@ export function createQueryHelperMiddleware(
         trackQuery: () => {},
       };
     }
+    // Tracing may have created req.ept with only a requestId (logging off).
+    if (typeof req.ept.queryCount !== "number") req.ept.queryCount = 0;
 
     req.ept.trackQuery = (label?: string): void => {
       req.ept!.queryCount++;

@@ -6,7 +6,7 @@
 
 # Interface: CompressedEvent
 
-Defined in: [types.ts:290](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L290)
+Defined in: [types.ts:326](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L326)
 
 ## Properties
 
@@ -14,7 +14,7 @@ Defined in: [types.ts:290](https://github.com/Sainimayank1/express-performance-t
 
 > **compressedSize**: `number`
 
-Defined in: [types.ts:294](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L294)
+Defined in: [types.ts:330](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L330)
 
 ***
 
@@ -22,7 +22,7 @@ Defined in: [types.ts:294](https://github.com/Sainimayank1/express-performance-t
 
 > **method**: `string`
 
-Defined in: [types.ts:292](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L292)
+Defined in: [types.ts:328](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L328)
 
 ***
 
@@ -30,7 +30,7 @@ Defined in: [types.ts:292](https://github.com/Sainimayank1/express-performance-t
 
 > **originalSize**: `number`
 
-Defined in: [types.ts:293](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L293)
+Defined in: [types.ts:329](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L329)
 
 ***
 
@@ -38,7 +38,7 @@ Defined in: [types.ts:293](https://github.com/Sainimayank1/express-performance-t
 
 > **path**: `string`
 
-Defined in: [types.ts:291](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L291)
+Defined in: [types.ts:327](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L327)
 
 ***
 
@@ -46,7 +46,7 @@ Defined in: [types.ts:291](https://github.com/Sainimayank1/express-performance-t
 
 > **ratio**: `number`
 
-Defined in: [types.ts:295](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L295)
+Defined in: [types.ts:331](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L331)
 
 ***
 
@@ -54,4 +54,4 @@ Defined in: [types.ts:295](https://github.com/Sainimayank1/express-performance-t
 
 > **timestamp**: `number`
 
-Defined in: [types.ts:296](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L296)
+Defined in: [types.ts:332](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L332)

@@ -1,4 +1,6 @@
 import { Request, Response, NextFunction, Router } from "express";
+import { randomUUID } from "crypto";
+import compressionMiddleware from "compression";
 import { MetricsStore } from "./store";
 import { createCacheMiddleware } from "./tools/cache";
 import { createCompressionMiddleware } from "./tools/compression";
@@ -20,15 +22,26 @@ import {
   ToolkitInstance,
   AlertOptions,
   HealthCheckOptions,
+  HealthCheck,
   HistoryOptions,
+  FeatureFlags,
+  ToolkitSettings,
 } from "./types";
 import {
   DEFAULT_DASHBOARD_PATH,
   DEFAULT_TRACING_OPTIONS,
   DEFAULT_HEALTH_CHECK_OPTIONS,
+  DEFAULT_HEALTH_CHECK_TIMEOUT_MS,
+  DEFAULT_LOG_OPTIONS,
+  DEFAULT_RATE_LIMIT_OPTIONS,
+  DEFAULT_CACHE_OPTIONS,
   DEFAULT_HISTORY_INTERVAL,
   DEFAULT_HISTORY_MAX_POINTS,
+  REQUEST_ID_PATTERN,
 } from "./constants";
+
+/** Releases a timer, connection or file handle on toolkit.close(). */
+type Closer = () => Promise<void>;
 
 /** Rate Limiter Setup */
 function setupRateLimiter(
@@ -36,12 +49,15 @@ function setupRateLimiter(
   store: MetricsStore,
   middlewares: any[],
   dashboardPath: string,
-): void {
+): Closer | null {
   const config = normalizeOption<RateLimitOptions>(option, { enabled: false });
   if (config.enabled !== false) {
     config.exclude = [dashboardPath, ...(config.exclude || [])];
-    middlewares.push(createRateLimiter(store, config));
+    const limiter = createRateLimiter(store, config);
+    middlewares.push(limiter);
+    return limiter.close;
   }
+  return null;
 }
 
 /** Logger Setup */
@@ -50,12 +66,16 @@ function setupLogger(
   store: MetricsStore,
   middlewares: any[],
   dashboardPath: string,
-): void {
+): Closer | null {
   const config = normalizeOption<LoggerOptions>(option, { enabled: true });
+  store.loggingConfig = config;
   if (config.enabled !== false) {
     config.exclude = [dashboardPath, ...(config.exclude || [])];
-    middlewares.push(createLoggerMiddleware(config, store, dashboardPath));
+    const logger = createLoggerMiddleware(config, store);
+    middlewares.push(logger);
+    return logger.close;
   }
+  return null;
 }
 
 /** Cache Setup */
@@ -80,43 +100,50 @@ function setupCompression(
   option: boolean | CompressionOptions | undefined,
   middlewares: any[],
   store: MetricsStore,
-  dashboardPath: string,
-): void {
+): boolean {
   const config = normalizeOption<CompressionOptions>(option, { enabled: true });
   if (config.enabled !== false) {
-    middlewares.push(createCompressionMiddleware(config, store, dashboardPath));
+    middlewares.push(createCompressionMiddleware(config, store));
   }
+  return config.enabled !== false;
 }
 
 /** Query Helper Setup */
 function setupQueryHelper(
   option: boolean | QueryHelperOptions | undefined,
   middlewares: any[],
-): void {
+): boolean {
   const config = normalizeOption<QueryHelperOptions>(option, {
     enabled: false,
   });
   if (config.enabled !== false) {
     middlewares.push(createQueryHelperMiddleware(config));
   }
+  return config.enabled !== false;
 }
 
 /** Tracing Setup */
 function setupTracing(
   option: boolean | TracingOptions | undefined,
   middlewares: ((req: Request, res: Response, next: NextFunction) => void)[],
-): void {
+): boolean {
   const config = normalizeOption<TracingOptions>(
     option,
     DEFAULT_TRACING_OPTIONS,
   );
   if (config.enabled !== false) {
-    const headerName = config.headerName || DEFAULT_TRACING_OPTIONS.headerName;
+    // Node lower-cases incoming header names.
+    const headerName = (
+      config.headerName || DEFAULT_TRACING_OPTIONS.headerName
+    ).toLowerCase();
     middlewares.push((req: Request, res: Response, next: NextFunction) => {
-      // 1. Extract or Generate ID
+      // 1. Reuse the caller's ID only if it is a short plain token;
+      // anything else could inject text into logs or break the response header.
+      const incoming = req.headers[headerName];
       const requestId =
-        (req.headers[headerName] as string) ||
-        `req_${Math.random().toString(36).substring(2, 15)}`;
+        typeof incoming === "string" && REQUEST_ID_PATTERN.test(incoming)
+          ? incoming
+          : `req_${randomUUID().replace(/-/g, "")}`;
 
       // 2. Attach to context
       if (!req.ept) (req as any).ept = {};
@@ -128,6 +155,7 @@ function setupTracing(
       next();
     });
   }
+  return config.enabled !== false;
 }
 
 /** Health Check Setup */
@@ -135,33 +163,81 @@ function setupHealthCheck(
   option: boolean | HealthCheckOptions | undefined,
   middlewares: any[],
   store: MetricsStore,
-) {
+): boolean {
   const config = normalizeOption<HealthCheckOptions>(option, {
     enabled: true,
   });
+  if (config.enabled === false) return false;
 
-  if (config.enabled !== false) {
-    const healthPath = config.path || DEFAULT_HEALTH_CHECK_OPTIONS.path;
-    middlewares.push((req: Request, res: Response, next: NextFunction) => {
-      if (req.path !== healthPath) return next();
+  const healthPath = config.path || DEFAULT_HEALTH_CHECK_OPTIONS.path;
+  const checks = Object.entries(config.checks || {});
+  const timeoutMs = config.timeoutMs ?? DEFAULT_HEALTH_CHECK_TIMEOUT_MS;
+  const failing = new Set<string>();
 
-      const mem = process.memoryUsage();
-      const metrics = store.getMetrics();
-      res.json({
-        status: "ok",
-        uptime: Math.floor(process.uptime()),
-        timestamp: new Date().toISOString(),
-        memory: {
-          heapUsed: Math.round(mem.heapUsed / 1024 / 1024),
-          heapLimit: Math.round(metrics.memoryUsage.heapLimit / 1024 / 1024),
-          pressure: parseFloat(
-            (mem.heapUsed / metrics.memoryUsage.heapLimit).toFixed(2),
-          ),
-        },
-        eventLoopLag: metrics.eventLoopLag,
-      });
+  const runCheck = async ([name, check]: [string, HealthCheck]) => {
+    let timer: NodeJS.Timeout | undefined;
+    try {
+      const result = await Promise.race([
+        Promise.resolve().then(check),
+        new Promise((_, reject) => {
+          timer = setTimeout(
+            () => reject(new Error(`timed out after ${timeoutMs}ms`)),
+            timeoutMs,
+          );
+        }),
+      ]);
+      if (result === false) throw new Error("returned false");
+      failing.delete(name);
+      return [name, "ok"] as const;
+    } catch (err) {
+      // Log when a check starts failing, not on every probe.
+      if (!failing.has(name)) {
+        failing.add(name);
+        console.warn(
+          `[Express Performance Toolkit] Health check "${name}" failed: ${(err as Error)?.message ?? err}`,
+        );
+      }
+      return [name, "failed"] as const;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  const respond = async (res: Response) => {
+    const results = Object.fromEntries(await Promise.all(checks.map(runCheck)));
+    const healthy = Object.values(results).every((r) => r === "ok");
+
+    const statusCode = healthy ? 200 : 503;
+    store.recordHealthCheck({
+      status: healthy ? "ok" : "error",
+      statusCode,
+      checks: results,
+      timestamp: Date.now(),
     });
-  }
+
+    const mem = process.memoryUsage();
+    const metrics = store.getMetrics();
+    res.status(statusCode).json({
+      status: healthy ? "ok" : "error",
+      uptime: Math.floor(process.uptime()),
+      timestamp: new Date().toISOString(),
+      memory: {
+        heapUsed: Math.round(mem.heapUsed / 1024 / 1024),
+        heapLimit: Math.round(metrics.memoryUsage.heapLimit / 1024 / 1024),
+        pressure: parseFloat(
+          (mem.heapUsed / metrics.memoryUsage.heapLimit).toFixed(2),
+        ),
+      },
+      eventLoopLag: metrics.eventLoopLag,
+      ...(checks.length > 0 && { checks: results }),
+    });
+  };
+
+  middlewares.push((req: Request, res: Response, next: NextFunction) => {
+    if (req.path !== healthPath) return next();
+    respond(res).catch(next);
+  });
+  return true;
 }
 
 /** Alert Manager Setup */
@@ -184,7 +260,7 @@ function setupAlertManager(
 function setupHistory(
   option: boolean | HistoryOptions | undefined,
   store: MetricsStore,
-): void {
+): Closer | null {
   const config = normalizeOption<HistoryOptions>(option, { enabled: true });
   if (config.enabled !== false) {
     const intervalMs = config.intervalMs || DEFAULT_HISTORY_INTERVAL;
@@ -199,7 +275,60 @@ function setupHistory(
 
     // Take immediate first snapshot
     store.takeSnapshot();
+    return async () => clearInterval(interval);
   }
+  return null;
+}
+
+/** The effective settings of enabled features, for the dashboard. No secrets. */
+function describeSettings(
+  options: ToolkitOptions,
+  features: FeatureFlags,
+): ToolkitSettings {
+  const obj = <T>(value: boolean | T | undefined): Partial<T> =>
+    value && typeof value === "object" ? value : {};
+  const history = obj<HistoryOptions>(options.history);
+  const logging = obj<LoggerOptions>(options.logging);
+  const rateLimit = obj<RateLimitOptions>(options.rateLimit);
+  const cache = obj<CacheOptions>(options.cache);
+  const compression = obj<CompressionOptions>(options.compression);
+  const health = obj<HealthCheckOptions>(options.health);
+
+  // Defaults mirror the ones each middleware applies.
+  return {
+    maxLogs: options.maxLogs || 1000,
+    history: {
+      intervalMs: history.intervalMs || DEFAULT_HISTORY_INTERVAL,
+      maxPoints: history.maxPoints || DEFAULT_HISTORY_MAX_POINTS,
+    },
+    ...(features.logging && {
+      slowRequestThreshold:
+        logging.slowRequestThreshold ??
+        DEFAULT_LOG_OPTIONS.slowRequestThreshold,
+    }),
+    ...(features.rateLimit && {
+      rateLimit: {
+        max: rateLimit.max || DEFAULT_RATE_LIMIT_OPTIONS.max,
+        windowMs: rateLimit.windowMs || DEFAULT_RATE_LIMIT_OPTIONS.windowMs,
+      },
+    }),
+    ...(features.cache && {
+      cache: {
+        ttl: cache.ttl ?? DEFAULT_CACHE_OPTIONS.ttl,
+        maxSize: cache.maxSize ?? DEFAULT_CACHE_OPTIONS.maxSize,
+        store: cache.redis ? "redis" : "memory",
+      },
+    }),
+    ...(features.compression && {
+      compression: { threshold: compression.threshold ?? 1024 },
+    }),
+    ...(features.health && {
+      health: {
+        path: health.path || DEFAULT_HEALTH_CHECK_OPTIONS.path,
+        checks: Object.keys(health.checks || {}),
+      },
+    }),
+  };
 }
 
 /** Composition Helpers */
@@ -229,6 +358,7 @@ function createComposedMiddleware(middlewares: any[]) {
 
 /**
  * Normalize a boolean | object option into a config object.
+ * Passing an options object turns the feature on unless it says `enabled: false`.
  */
 function normalizeOption<T extends { enabled?: boolean }>(
   value: boolean | T | undefined,
@@ -237,7 +367,7 @@ function normalizeOption<T extends { enabled?: boolean }>(
   if (value === true) return { ...defaults, enabled: true };
   if (value === false) return { ...defaults, enabled: false };
   if (value && typeof value === "object") {
-    return { ...defaults, ...value };
+    return { ...defaults, enabled: true, ...value };
   }
   return defaults;
 }
@@ -283,39 +413,89 @@ export function performanceToolkit(
   });
   const dashboardPath = dashboardConfig.path || DEFAULT_DASHBOARD_PATH;
 
-  // 2. Setup Middlewares (Order is critical for performance/security)
-  setupTracing(options.tracing, middlewares);
-  setupRateLimiter(options.rateLimit, store, middlewares, dashboardPath);
-  setupLogger(options.logging, store, middlewares, dashboardPath);
+  // 2. Setup Middlewares. Order matters:
+  //  - health answers before rate limiting, logging and caching;
+  //  - the logger wraps compression, so it counts compressed bytes;
+  //  - compression wraps the cache, so cache hits are compressed too.
+  const tracingOn = setupTracing(options.tracing, middlewares);
+  const healthOn = setupHealthCheck(options.health, middlewares, store);
+  const closeRateLimiter = setupRateLimiter(
+    options.rateLimit,
+    store,
+    middlewares,
+    dashboardPath,
+  );
+  const closeLogger = setupLogger(
+    options.logging,
+    store,
+    middlewares,
+    dashboardPath,
+  );
+  const compressionOn = setupCompression(
+    options.compression,
+    middlewares,
+    store,
+  );
   const cache = setupCache(options.cache, store, middlewares, dashboardPath);
-  setupCompression(options.compression, middlewares, store, dashboardPath);
-  setupQueryHelper(options.queryHelper, middlewares);
-  setupHealthCheck(options.health, middlewares, store);
+  const queryHelperOn = setupQueryHelper(options.queryHelper, middlewares);
   const alerter = setupAlertManager(options.alerts, store);
-  setupHistory(options.history, store);
+  const closeHistory = setupHistory(options.history, store);
 
-  const dashboardRouter = createDashboardRouter(store, {
-    ...dashboardConfig,
-    path: dashboardPath,
-  });
+  store.features = {
+    cache: cache !== null,
+    compression: compressionOn,
+    logging: closeLogger !== null,
+    rateLimit: closeRateLimiter !== null,
+    queryHelper: queryHelperOn,
+    tracing: tracingOn,
+    health: healthOn,
+    alerts: alerter !== null,
+    history: closeHistory !== null,
+  };
+  store.settings = describeSettings(options, store.features);
 
   const mainRouter = Router();
 
-  // Mount dashboard internally
+  // Mount dashboard internally (built only when enabled, so a disabled
+  // dashboard creates no session store or warnings)
   if (dashboardConfig.enabled !== false) {
-    mainRouter.use(dashboardPath, dashboardRouter);
-    console.info(
-      `[Express Performance Toolkit] Dashboard available at: ${dashboardPath}`,
+    const dashboardRouter = createDashboardRouter(
+      store,
+      { ...dashboardConfig, path: dashboardPath },
+      { cache },
     );
+    // Plain compression for the UI bundle and API; no compression stats.
+    if (compressionOn) {
+      mainRouter.use(dashboardPath, compressionMiddleware(), dashboardRouter);
+    } else {
+      mainRouter.use(dashboardPath, dashboardRouter);
+    }
   }
 
   mainRouter.use(createComposedMiddleware(middlewares));
+
+  const closers: Closer[] = [
+    async () => store.close(),
+    async () => alerter?.stop(),
+    closeHistory,
+    closeRateLimiter,
+    closeLogger,
+    cache?.close,
+  ].filter((fn): fn is Closer => typeof fn === "function");
+
+  let closing: Promise<void> | null = null;
+  const close = (): Promise<void> => {
+    // allSettled: one failing closer (e.g. Redis already gone) must not skip the rest
+    closing ??= Promise.allSettled(closers.map((fn) => fn())).then(() => {});
+    return closing;
+  };
 
   return {
     middleware: mainRouter,
     store,
     cache,
     alerter,
+    close,
   } as ToolkitInstance;
 }
 

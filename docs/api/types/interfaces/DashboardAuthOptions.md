@@ -6,7 +6,7 @@
 
 # Interface: DashboardAuthOptions
 
-Defined in: [types.ts:80](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L80)
+Defined in: [types.ts:90](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L90)
 
 ## Properties
 
@@ -14,9 +14,9 @@ Defined in: [types.ts:80](https://github.com/Sainimayank1/express-performance-to
 
 > `optional` **password?**: `string`
 
-Defined in: [types.ts:84](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L84)
+Defined in: [types.ts:94](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L94)
 
-Admin password (default: 'ept-toolkit')
+Dashboard password (required, no default)
 
 ***
 
@@ -24,6 +24,6 @@ Admin password (default: 'ept-toolkit')
 
 > `optional` **username?**: `string`
 
-Defined in: [types.ts:82](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L82)
+Defined in: [types.ts:92](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L92)
 
-Admin username (default: 'admin')
+Dashboard username (required, no default)

@@ -1,5 +1,13 @@
 import { Metrics } from "../types";
 
+/** Escape a label value per the Prometheus text format (\\, " and newline). */
+function escapeLabelValue(value: string): string {
+  return value
+    .replace(/\\/g, "\\\\")
+    .replace(/"/g, '\\"')
+    .replace(/\n/g, "\\n");
+}
+
 /**
  * PrometheusExporter — Converts Metrics to Prometheus exposition format.
  * Scalable and dependency-free implementation.
@@ -164,11 +172,23 @@ export class PrometheusExporter {
       lines.push(this.formatMetric("status_codes_total", count, { code }));
     }
 
-    // Per-Route Stats
+    // Per-Route Stats. Each metric family's samples must follow its own
+    // HELP/TYPE lines, so the two families get separate loops.
+    const routes = Object.entries(metrics.routes).map(([routeKey, stats]) => {
+      const { method, pattern } = this.parseRouteKey(routeKey);
+      return { labels: { method, route: pattern }, stats };
+    });
+
     lines.push(
       this.formatHelp("route_requests_total", "Total requests by route"),
     );
     lines.push(this.formatType("route_requests_total", "counter"));
+    for (const { labels, stats } of routes) {
+      lines.push(
+        this.formatMetric("route_requests_total", stats.count, labels),
+      );
+    }
+
     lines.push(
       this.formatHelp(
         "route_response_time_seconds_avg",
@@ -176,14 +196,7 @@ export class PrometheusExporter {
       ),
     );
     lines.push(this.formatType("route_response_time_seconds_avg", "gauge"));
-
-    for (const [routeKey, stats] of Object.entries(metrics.routes)) {
-      const { method, pattern } = this.parseRouteKey(routeKey);
-      const labels = { method, route: pattern };
-
-      lines.push(
-        this.formatMetric("route_requests_total", stats.count, labels),
-      );
+    for (const { labels, stats } of routes) {
       lines.push(
         this.formatMetric(
           "route_response_time_seconds_avg",
@@ -210,7 +223,7 @@ export class PrometheusExporter {
     labels: Record<string, string> = {},
   ): string {
     const labelPairs = Object.entries(labels)
-      .map(([k, v]) => `${k}="${v}"`)
+      .map(([k, v]) => `${k}="${escapeLabelValue(v)}"`)
       .join(",");
     const labelStr = labelPairs ? `{${labelPairs}}` : "";
     return `${this.prefix}${name}${labelStr} ${value}`;

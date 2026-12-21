@@ -1,23 +1,21 @@
 import { Request, Response, NextFunction } from "express";
 import compressionMiddleware from "compression";
 import { CompressionOptions } from "../types";
-import {
-  DEFAULT_DASHBOARD_PATH,
-  NO_COMPRESSION_HEADER,
-  API_METRICS_PATH,
-  API_RESET_PATH,
-  CONTENT_ENCODING,
-} from "../constants";
+import { NO_COMPRESSION_HEADER, CONTENT_ENCODING } from "../constants";
 import { MetricsStore } from "../store";
 
 /**
  * Calculate the byte length of a chunk of data.
  */
-function getByteLength(chunk: any, encoding?: string): number {
-  if (!chunk) return 0;
+function getByteLength(chunk: any, encoding?: unknown): number {
+  // res.end(callback) passes the callback as the first argument
+  if (!chunk || typeof chunk === "function") return 0;
   return Buffer.isBuffer(chunk)
     ? chunk.length
-    : Buffer.byteLength(chunk, (encoding || "utf8") as BufferEncoding);
+    : Buffer.byteLength(
+        chunk,
+        (typeof encoding === "string" ? encoding : "utf8") as BufferEncoding,
+      );
 }
 
 /**
@@ -26,7 +24,8 @@ function getByteLength(chunk: any, encoding?: string): number {
 export function createCompressionMiddleware(
   options: CompressionOptions = {},
   store?: MetricsStore,
-  dashboardPath: string = DEFAULT_DASHBOARD_PATH,
+  // Kept for API compatibility: dashboard requests never reach this middleware.
+  _dashboardPath?: string,
 ): (req: Request, res: Response, next: NextFunction) => void {
   const { threshold = 1024, level = 6 } = options;
 
@@ -80,16 +79,8 @@ export function createCompressionMiddleware(
       };
 
       res.on("finish", () => {
-        const reqPath = req.originalUrl || req.url;
-
-        // Skip internal toolkit paths
-        if (
-          reqPath.startsWith(dashboardPath) ||
-          reqPath.includes(API_METRICS_PATH) ||
-          reqPath.includes(API_RESET_PATH)
-        ) {
-          return;
-        }
+        // Query strings may carry tokens and aren't needed for this view.
+        const reqPath = (req.originalUrl || req.url).split("?")[0];
 
         const contentEncoding = res.get("Content-Encoding");
         const isCompressed = CONTENT_ENCODING.includes(contentEncoding || "");

@@ -20,7 +20,9 @@
 - [CompressionOptions](interfaces/CompressionOptions.md)
 - [DashboardAuthOptions](interfaces/DashboardAuthOptions.md)
 - [DashboardOptions](interfaces/DashboardOptions.md)
+- [FeatureFlags](interfaces/FeatureFlags.md)
 - [HealthCheckOptions](interfaces/HealthCheckOptions.md)
+- [HealthCheckResult](interfaces/HealthCheckResult.md)
 - [HistoryOptions](interfaces/HistoryOptions.md)
 - [HistoryPoint](interfaces/HistoryPoint.md)
 - [Insight](interfaces/Insight.md)
@@ -35,10 +37,12 @@
 - [RouteStats](interfaces/RouteStats.md)
 - [ToolkitInstance](interfaces/ToolkitInstance.md)
 - [ToolkitOptions](interfaces/ToolkitOptions.md)
+- [ToolkitSettings](interfaces/ToolkitSettings.md)
 - [TracingOptions](interfaces/TracingOptions.md)
 - [WebhookConfig](interfaces/WebhookConfig.md)
 
 ## Type Aliases
 
 - [AlertComparator](type-aliases/AlertComparator.md)
+- [HealthCheck](type-aliases/HealthCheck.md)
 - [WebhookFormat](type-aliases/WebhookFormat.md)

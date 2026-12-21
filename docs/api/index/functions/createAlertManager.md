@@ -8,7 +8,7 @@
 
 > **createAlertManager**(`store`, `options`): [`AlertManager`](../../types/interfaces/AlertManager.md)
 
-Defined in: [tools/alerter.ts:283](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/tools/alerter.ts#L283)
+Defined in: [tools/alerter.ts:296](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/tools/alerter.ts#L296)
 
 Creates an AlertManager that periodically polls metrics and fires
 webhook notifications when threshold rules are breached.

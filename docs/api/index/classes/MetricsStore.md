@@ -6,10 +6,14 @@
 
 # Class: MetricsStore
 
-Defined in: [store.ts:24](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/store.ts#L24)
+Defined in: [store.ts:30](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/store.ts#L30)
 
 In-memory metrics store — shared state between all middleware components.
 Uses a ring buffer for request logs and counters for aggregate stats.
+
+## Extends
+
+- `EventEmitter`
 
 ## Constructors
 
@@ -17,7 +21,7 @@ Uses a ring buffer for request logs and counters for aggregate stats.
 
 > **new MetricsStore**(`options?`): `MetricsStore`
 
-Defined in: [store.ts:76](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/store.ts#L76)
+Defined in: [store.ts:100](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/store.ts#L100)
 
 #### Parameters
 
@@ -35,13 +39,59 @@ Defined in: [store.ts:76](https://github.com/Sainimayank1/express-performance-to
 
 `MetricsStore`
 
+#### Overrides
+
+`EventEmitter.constructor`
+
+## Properties
+
+### features?
+
+> `optional` **features?**: [`FeatureFlags`](../../types/interfaces/FeatureFlags.md)
+
+Defined in: [store.ts:75](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/store.ts#L75)
+
+Which features are on; set by performanceToolkit().
+
+***
+
+### loggingConfig?
+
+> `optional` **loggingConfig?**: `any`
+
+Defined in: [store.ts:31](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/store.ts#L31)
+
+***
+
+### settings?
+
+> `optional` **settings?**: [`ToolkitSettings`](../../types/interfaces/ToolkitSettings.md)
+
+Defined in: [store.ts:77](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/store.ts#L77)
+
+Effective feature settings; set by performanceToolkit().
+
 ## Methods
+
+### close()
+
+> **close**(): `void`
+
+Defined in: [store.ts:134](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/store.ts#L134)
+
+Stop background sampling and drop stream listeners (used by toolkit.close()).
+
+#### Returns
+
+`void`
+
+***
 
 ### getMetrics()
 
 > **getMetrics**(): [`Metrics`](../../types/interfaces/Metrics.md)
 
-Defined in: [store.ts:373](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/store.ts#L373)
+Defined in: [store.ts:483](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/store.ts#L483)
 
 Get all metrics data for the dashboard.
 
@@ -55,7 +105,7 @@ Get all metrics data for the dashboard.
 
 > **recordCacheHit**(): `void`
 
-Defined in: [store.ts:295](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/store.ts#L295)
+Defined in: [store.ts:391](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/store.ts#L391)
 
 #### Returns
 
@@ -67,7 +117,7 @@ Defined in: [store.ts:295](https://github.com/Sainimayank1/express-performance-t
 
 > **recordCacheMiss**(): `void`
 
-Defined in: [store.ts:299](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/store.ts#L299)
+Defined in: [store.ts:395](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/store.ts#L395)
 
 #### Returns
 
@@ -79,7 +129,7 @@ Defined in: [store.ts:299](https://github.com/Sainimayank1/express-performance-t
 
 > **recordCompression**(`path`, `method`, `originalSize`, `compressedSize`): `void`
 
-Defined in: [store.ts:271](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/store.ts#L271)
+Defined in: [store.ts:363](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/store.ts#L363)
 
 #### Parameters
 
@@ -105,11 +155,29 @@ Defined in: [store.ts:271](https://github.com/Sainimayank1/express-performance-t
 
 ***
 
+### recordHealthCheck()
+
+> **recordHealthCheck**(`result`): `void`
+
+Defined in: [store.ts:403](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/store.ts#L403)
+
+#### Parameters
+
+##### result
+
+[`HealthCheckResult`](../../types/interfaces/HealthCheckResult.md)
+
+#### Returns
+
+`void`
+
+***
+
 ### recordLog()
 
 > **recordLog**(`log`): `void`
 
-Defined in: [store.ts:169](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/store.ts#L169)
+Defined in: [store.ts:235](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/store.ts#L235)
 
 Add a request log entry to the circular buffer (O(1)).
 
@@ -129,7 +197,7 @@ Add a request log entry to the circular buffer (O(1)).
 
 > **recordRateLimitHit**(`routeKey`, `ip`, `method`, `path`): `void`
 
-Defined in: [store.ts:244](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/store.ts#L244)
+Defined in: [store.ts:337](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/store.ts#L337)
 
 #### Parameters
 
@@ -159,7 +227,7 @@ Defined in: [store.ts:244](https://github.com/Sainimayank1/express-performance-t
 
 > **recordSlowRequest**(): `void`
 
-Defined in: [store.ts:240](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/store.ts#L240)
+Defined in: [store.ts:333](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/store.ts#L333)
 
 #### Returns
 
@@ -171,7 +239,7 @@ Defined in: [store.ts:240](https://github.com/Sainimayank1/express-performance-t
 
 > **reset**(): `void`
 
-Defined in: [store.ts:458](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/store.ts#L458)
+Defined in: [store.ts:604](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/store.ts#L604)
 
 Reset all metrics.
 
@@ -185,7 +253,7 @@ Reset all metrics.
 
 > **setCacheSize**(`size`): `void`
 
-Defined in: [store.ts:303](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/store.ts#L303)
+Defined in: [store.ts:399](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/store.ts#L399)
 
 #### Parameters
 
@@ -203,7 +271,7 @@ Defined in: [store.ts:303](https://github.com/Sainimayank1/express-performance-t
 
 > **takeSnapshot**(): `void`
 
-Defined in: [store.ts:308](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/store.ts#L308)
+Defined in: [store.ts:408](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/store.ts#L408)
 
 Capture a point-in-time snapshot of metrics for history charts.
 

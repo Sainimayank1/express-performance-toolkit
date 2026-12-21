@@ -6,7 +6,7 @@
 
 # Interface: AlertOptions
 
-Defined in: [types.ts:180](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L180)
+Defined in: [types.ts:212](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L212)
 
 ## Properties
 
@@ -14,7 +14,7 @@ Defined in: [types.ts:180](https://github.com/Sainimayank1/express-performance-t
 
 > `optional` **enabled?**: `boolean`
 
-Defined in: [types.ts:182](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L182)
+Defined in: [types.ts:214](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L214)
 
 Enable the alert system (default: true when this object is provided)
 
@@ -24,7 +24,7 @@ Enable the alert system (default: true when this object is provided)
 
 > `optional` **intervalMs?**: `number`
 
-Defined in: [types.ts:207](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L207)
+Defined in: [types.ts:239](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L239)
 
 How often to check metrics in milliseconds (default: 15000).
 Lower = more responsive, higher = less CPU overhead.
@@ -35,7 +35,7 @@ Lower = more responsive, higher = less CPU overhead.
 
 > `optional` **onAlert?**: (`rule`, `value`, `metrics`) => `void`
 
-Defined in: [types.ts:200](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L200)
+Defined in: [types.ts:232](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L232)
 
 Custom callback fired for every alert. Can be used alongside or instead of webhooks.
 
@@ -63,7 +63,7 @@ Custom callback fired for every alert. Can be used alongside or instead of webho
 
 > **rules**: [`AlertRule`](AlertRule.md)[]
 
-Defined in: [types.ts:202](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L202)
+Defined in: [types.ts:234](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L234)
 
 Alert rules to evaluate on each polling interval
 
@@ -73,7 +73,7 @@ Alert rules to evaluate on each polling interval
 
 > `optional` **webhooks?**: (`string` \| [`WebhookConfig`](WebhookConfig.md))[]
 
-Defined in: [types.ts:198](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L198)
+Defined in: [types.ts:230](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L230)
 
 One or more webhook targets. Each entry can be:
 - A plain URL string  → generic JSON POST

@@ -13,6 +13,11 @@ export interface ToolkitInstance {
   store: MetricsStore;
   /** The alert manager instance (if alerts are configured) */
   alerter: AlertManager | null;
+  /**
+   * Stop background timers and close Redis connections and log files.
+   * Call on shutdown (e.g. in a SIGTERM handler or test teardown).
+   */
+  close: () => Promise<void>;
 }
 
 // ─── Configuration Types ─────────────────────────────────────────────
@@ -68,6 +73,11 @@ export interface LoggerOptions {
   exclude?: (string | RegExp)[];
   /** Custom log formatter */
   formatter?: (entry: LogEntry) => string;
+  /**
+   * Store request bodies in log entries (default: false).
+   * Sensitive keys (password, token, secret, ...) are masked and bodies over 4 KB are omitted.
+   */
+  captureBody?: boolean;
 }
 
 export interface QueryHelperOptions {
@@ -78,9 +88,9 @@ export interface QueryHelperOptions {
 }
 
 export interface DashboardAuthOptions {
-  /** Admin username (default: 'admin') */
+  /** Dashboard username (required, no default) */
   username?: string;
-  /** Admin password (default: 'ept-toolkit') */
+  /** Dashboard password (required, no default) */
   password?: string;
 }
 
@@ -89,7 +99,11 @@ export interface DashboardOptions {
   enabled?: boolean;
   /** Dashboard mount path (default: '/ept') */
   path?: string;
-  /** Authentication settings. Pass null to explicitly disable auth. */
+  /**
+   * Dashboard credentials. There are no built-in credentials: if this is omitted
+   * the dashboard responds 403 until it is set. Pass `null` to explicitly disable
+   * authentication (anyone who can reach the dashboard path can read it).
+   */
   auth?: DashboardAuthOptions | null;
   /**
    * Prometheus / OTEL metrics export configuration.
@@ -105,6 +119,11 @@ export interface MetricsExporterOptions {
   path?: string;
   /** Require dashboard auth to access metrics endpoint (default: false) */
   requireAuth?: boolean;
+  /**
+   * Bearer token for scrapers. When set, requests must send
+   * `Authorization: Bearer <token>` (a logged-in dashboard session also works).
+   */
+  token?: string;
 }
 
 export interface HealthCheckOptions {
@@ -116,7 +135,20 @@ export interface HealthCheckOptions {
    * and Kubernetes liveness/readiness probes without authentication.
    */
   path?: string;
+  /**
+   * Readiness checks run on every health request, e.g.
+   * `{ db: () => pool.query("SELECT 1") }`. A check fails if it throws,
+   * rejects, resolves `false` or exceeds `timeoutMs`; any failure makes the
+   * endpoint answer `503`. Only "ok"/"failed" is returned per check, since the
+   * endpoint is public; the error is logged when a check starts failing.
+   */
+  checks?: Record<string, HealthCheck>;
+  /** Per-check timeout in milliseconds (default: 1000) */
+  timeoutMs?: number;
 }
+
+/** A readiness check: fails by throwing, rejecting or returning `false`. */
+export type HealthCheck = () => unknown | Promise<unknown>;
 
 export interface TracingOptions {
   enabled?: boolean;
@@ -262,6 +294,8 @@ export interface HistoryOptions {
 // ─── Data Types ──────────────────────────────────────────────────────
 
 export interface LogEntry {
+  /** Sequence number, unique per toolkit instance (set by MetricsStore) */
+  id?: number;
   method: string;
   path: string;
   routePattern?: string;
@@ -277,6 +311,8 @@ export interface LogEntry {
   userAgent?: string;
   ip?: string;
   requestId?: string;
+  body?: any;
+  error?: any;
 }
 
 export interface BlockedEvent {
@@ -305,6 +341,8 @@ export interface RouteStats {
   avgTime: number;
   totalBytes: number;
   avgSize: number;
+  /** Responses with status >= 400 (always set by MetricsStore) */
+  errorCount?: number;
 }
 
 export interface Insight {
@@ -328,6 +366,8 @@ export interface HistoryPoint {
 
 export interface Metrics {
   uptime: number;
+  /** When the metrics window started (server clock, ms since epoch); moves on reset */
+  startTime?: number;
   totalRequests: number;
   avgResponseTime: number;
   slowRequests: number;
@@ -366,10 +406,74 @@ export interface Metrics {
     uptimeFormatted: string;
   };
   cpuUsage: {
+    /** This process's user CPU over the last second, as % of one core */
     user: number;
+    /** This process's system CPU over the last second, as % of one core */
     system: number;
+    /** Whole-machine CPU busy %, over the last second */
     percent: number;
   };
+  loggingInfo?: {
+    enabled: boolean;
+    fileEnabled: boolean;
+    fileName?: string;
+  };
+  /** Responses with status >= 400 since start or last reset */
+  totalErrors?: number;
+  /** totalErrors as a percentage of totalRequests (one decimal) */
+  errorRate?: number;
+  /** Response time percentiles (ms) over the recent log buffer */
+  responseTimePercentiles?: {
+    p50: number;
+    p95: number;
+    p99: number;
+    /** Number of logged requests the percentiles are based on */
+    sampleSize: number;
+  };
+  /** Totals for responses the compression middleware compressed */
+  compression?: {
+    responses: number;
+    originalBytes: number;
+    compressedBytes: number;
+    bytesSaved: number;
+    /** Percentage of bytes saved overall */
+    ratio: number;
+  };
+  /** Which toolkit features are switched on */
+  features?: FeatureFlags;
+  /** Effective settings of the enabled features (no secrets) */
+  settings?: ToolkitSettings;
+  /** Result of the most recent request to the health endpoint */
+  lastHealthCheck?: HealthCheckResult;
+}
+
+export interface ToolkitSettings {
+  maxLogs: number;
+  history: { intervalMs: number; maxPoints: number };
+  slowRequestThreshold?: number;
+  rateLimit?: { max: number; windowMs: number };
+  cache?: { ttl: number; maxSize: number; store: "memory" | "redis" };
+  compression?: { threshold: number };
+  health?: { path: string; checks: string[] };
+}
+
+export interface HealthCheckResult {
+  status: "ok" | "error";
+  statusCode: number;
+  checks: Record<string, "ok" | "failed">;
+  timestamp: number;
+}
+
+export interface FeatureFlags {
+  cache: boolean;
+  compression: boolean;
+  logging: boolean;
+  rateLimit: boolean;
+  queryHelper: boolean;
+  tracing: boolean;
+  health: boolean;
+  alerts: boolean;
+  history: boolean;
 }
 
 export interface CacheEntry {
@@ -390,12 +494,16 @@ export interface CacheAdapter<T = CacheEntry> {
   delete(key: string): boolean | void | Promise<boolean | void>;
   clear(): void | Promise<void>;
   readonly size: number;
+  /** Release connections (e.g. Redis). Optional for custom adapters. */
+  close?(): void | Promise<void>;
 }
 
 export interface CacheMiddleware {
   (req: Request, res: Response, next: NextFunction): void;
   clear: () => void | Promise<void>;
   delete: (key: string) => boolean | void | Promise<boolean | void>;
+  /** Close the underlying adapter (called by toolkit.close()). */
+  close: () => Promise<void>;
   adapter: CacheAdapter;
 }
 
@@ -411,6 +519,7 @@ declare global {
         highQueries?: boolean;
         trackQuery: (label?: string) => void;
         requestId?: string;
+        error?: any;
       };
     }
   }

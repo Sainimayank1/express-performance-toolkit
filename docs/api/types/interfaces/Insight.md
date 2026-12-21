@@ -6,7 +6,7 @@
 
 # Interface: Insight
 
-Defined in: [types.ts:310](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L310)
+Defined in: [types.ts:348](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L348)
 
 ## Properties
 
@@ -14,7 +14,7 @@ Defined in: [types.ts:310](https://github.com/Sainimayank1/express-performance-t
 
 > `optional` **action?**: `string`
 
-Defined in: [types.ts:315](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L315)
+Defined in: [types.ts:353](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L353)
 
 ***
 
@@ -22,7 +22,7 @@ Defined in: [types.ts:315](https://github.com/Sainimayank1/express-performance-t
 
 > `optional` **detail?**: `string`
 
-Defined in: [types.ts:316](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L316)
+Defined in: [types.ts:354](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L354)
 
 ***
 
@@ -30,7 +30,7 @@ Defined in: [types.ts:316](https://github.com/Sainimayank1/express-performance-t
 
 > **key**: `string`
 
-Defined in: [types.ts:312](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L312)
+Defined in: [types.ts:350](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L350)
 
 ***
 
@@ -38,7 +38,7 @@ Defined in: [types.ts:312](https://github.com/Sainimayank1/express-performance-t
 
 > **message**: `string`
 
-Defined in: [types.ts:314](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L314)
+Defined in: [types.ts:352](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L352)
 
 ***
 
@@ -46,7 +46,7 @@ Defined in: [types.ts:314](https://github.com/Sainimayank1/express-performance-t
 
 > **title**: `string`
 
-Defined in: [types.ts:313](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L313)
+Defined in: [types.ts:351](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L351)
 
 ***
 
@@ -54,4 +54,4 @@ Defined in: [types.ts:313](https://github.com/Sainimayank1/express-performance-t
 
 > **type**: `"error"` \| `"info"` \| `"warning"`
 
-Defined in: [types.ts:311](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L311)
+Defined in: [types.ts:349](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L349)

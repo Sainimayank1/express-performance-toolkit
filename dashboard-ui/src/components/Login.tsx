@@ -1,83 +1,77 @@
-import React, { useState } from "react";
-import { Zap, Lock, User, Loader2 } from "lucide-react";
+import { useState } from "react";
+import { api, ApiError } from "../api";
 
-interface LoginProps {
-  onLoginSuccess: () => void;
-}
-
-export function Login({ onLoginSuccess }: LoginProps) {
+export function Login({ onSuccess }: { onSuccess: () => void }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const submit = async (e: Event) => {
     e.preventDefault();
-    setLoading(true);
-    setError("");
-
+    setBusy(true);
+    setError(null);
     try {
-      const resp = await fetch("./api/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, password }),
-      });
-
-      const data = await resp.json();
-
-      if (data.success) {
-        onLoginSuccess();
+      await api("login", { method: "POST", body: { username, password } });
+      onSuccess();
+    } catch (err) {
+      const ae = err instanceof ApiError ? err : null;
+      if (ae?.status === 429) {
+        const mins = ae.retryAfter ? Math.ceil(ae.retryAfter / 60) : null;
+        setError(
+          `Too many failed attempts. Try again${mins ? ` in ${mins} minute${mins === 1 ? "" : "s"}` : " later"}.`,
+        );
+      } else if (ae?.status === 401) {
+        setError("Wrong username or password.");
       } else {
-        setError(data.message || "Invalid credentials");
+        setError("Can't reach the server. Check that the app is running.");
       }
-    } catch {
-      setError("Failed to connect to server");
     } finally {
-      setLoading(false);
+      setBusy(false);
     }
   };
 
   return (
-    <div className="login-wrapper animate-in">
-      <div className="login-card panel">
-        <div className="login-header">
-          <div className="brand-icon" style={{ margin: '0 auto 1.5rem', width: '48px', height: '48px' }}>
-            <Zap size={24} />
+    <main class="signin">
+      <form class="card" onSubmit={submit} style={{ padding: 32 }}>
+        <div>
+          <div class="brand" style={{ padding: 0 }}>
+            EPT
           </div>
-          <h1>Dashboard Access</h1>
-          <p>Please enter your credentials to continue</p>
+          <p class="muted" style={{ margin: "4px 0 0" }}>
+            Sign in to the performance dashboard
+          </p>
         </div>
-
-        <form onSubmit={handleSubmit} className="login-form">
-          <div className="input-group">
-            <User size={18} className="input-icon" />
-            <input
-              type="text"
-              placeholder="Username"
-              value={username}
-              onChange={(e) => setUsername((e.target as HTMLInputElement).value)}
-              required
-            />
-          </div>
-
-          <div className="input-group">
-            <Lock size={18} className="input-icon" />
-            <input
-              type="password"
-              placeholder="Password"
-              value={password}
-              onChange={(e) => setPassword((e.target as HTMLInputElement).value)}
-              required
-            />
-          </div>
-
-          {error && <div className="login-error">{error}</div>}
-
-          <button type="submit" className="login-button" disabled={loading}>
-            {loading ? <Loader2 className="animate-spin" size={20} /> : "Unlock Dashboard"}
-          </button>
-        </form>
-      </div>
-    </div>
+        <label>
+          Username
+          <input
+            class="input"
+            autoComplete="username"
+            required
+            value={username}
+            onInput={(e) => setUsername(e.currentTarget.value)}
+          />
+        </label>
+        <label>
+          Password
+          <input
+            class="input"
+            type="password"
+            autoComplete="current-password"
+            required
+            value={password}
+            onInput={(e) => setPassword(e.currentTarget.value)}
+          />
+        </label>
+        {error && (
+          <p class="alert" role="alert" style={{ margin: 0 }}>
+            {error}
+          </p>
+        )}
+        <button class="btn primary" type="submit" disabled={busy}>
+          {busy ? "Signing in…" : "Sign in"}
+        </button>
+      </form>
+    </main>
   );
 }

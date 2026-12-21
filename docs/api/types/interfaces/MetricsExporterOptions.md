@@ -6,7 +6,7 @@
 
 # Interface: MetricsExporterOptions
 
-Defined in: [types.ts:101](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L101)
+Defined in: [types.ts:115](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L115)
 
 ## Properties
 
@@ -14,7 +14,7 @@ Defined in: [types.ts:101](https://github.com/Sainimayank1/express-performance-t
 
 > `optional` **enabled?**: `boolean`
 
-Defined in: [types.ts:103](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L103)
+Defined in: [types.ts:117](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L117)
 
 Enable metrics export (default: false)
 
@@ -24,7 +24,7 @@ Enable metrics export (default: false)
 
 > `optional` **path?**: `string`
 
-Defined in: [types.ts:105](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L105)
+Defined in: [types.ts:119](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L119)
 
 Path relative to dashboard path (default: '/metrics')
 
@@ -34,6 +34,17 @@ Path relative to dashboard path (default: '/metrics')
 
 > `optional` **requireAuth?**: `boolean`
 
-Defined in: [types.ts:107](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L107)
+Defined in: [types.ts:121](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L121)
 
 Require dashboard auth to access metrics endpoint (default: false)
+
+***
+
+### token?
+
+> `optional` **token?**: `string`
+
+Defined in: [types.ts:126](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L126)
+
+Bearer token for scrapers. When set, requests must send
+`Authorization: Bearer <token>` (a logged-in dashboard session also works).
