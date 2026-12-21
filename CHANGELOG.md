@@ -44,6 +44,7 @@ All notable changes to this project will be documented in this file.
 - Generic alert webhooks sent `"undefined"` as the message for rules without one.
 - The log download endpoint picked a date-stamped file when rotation was not enabled.
 - Unknown dashboard API paths return a JSON `404`; a missing UI build returns a `503` with instructions instead of a `500`.
+- Cache hits and rate-limited requests skip routing, so they were tracked under raw paths (`GET /users/7`) next to their route (`GET /users/:id`). They are now filed under the pattern the path last matched.
 - Redis: ioredis is loaded only when Redis is configured; the client keeps reconnecting instead of giving up after 3 tries, commands fail fast while it is down (cache misses, rate limiting fails open), the rate-limit counter and its expiry are set atomically, and cache clearing uses `SCAN` instead of `KEYS`. Connection errors are logged once per outage.
 
 ### ✨ Added
@@ -51,6 +52,10 @@ All notable changes to this project will be documented in this file.
 - `toolkit.close()` stops background timers and closes Redis connections and the log file, for clean shutdowns and test teardown.
 - `health.checks`: named readiness checks (e.g. `{ db: () => pool.query("SELECT 1") }`) with a per-check `timeoutMs` (default 1000). Any failure answers `503` with `status: "error"`; the body lists only `ok`/`failed` per check, and the error is logged when a check starts failing.
 - New metrics (all optional on the `Metrics` type, always filled by the store): `totalErrors` and `errorRate` (status ≥ 400), `responseTimePercentiles` (p50/p95/p99 over the recent log buffer), cumulative `compression` totals with bytes saved, a `features` map of which features are on, and per-route `errorCount`.
+- New metrics fields: `settings` (the effective settings of enabled features, never secrets), `lastHealthCheck` (result of the latest `/health` request), and `startTime` (when the metrics window began). Log entries carry a unique `id`.
+- `POST <dashboard>/api/cache/clear` (signed-in only) clears the response cache. `createDashboardRouter` takes an optional third argument, `{ cache }`, to enable it.
+- **Redesigned dashboard.** Overview, Routes, Logs, Traffic, Resources and Insights pages with linkable URLs; search, sort and paging on every list; charts for requests, errors, latency, CPU, heap and event loop lag; light and dark themes; a confirm step for reset and cache clearing; keyboard-accessible dialogs; a mobile menu. Cards for features that are off say so instead of showing zeros.
+- Dashboard fixes: an expired session now returns to sign-in (it showed "Connection Lost" forever), one failed poll shows a banner instead of replacing the page, Pause really pauses the live log, requests in the same millisecond are no longer merged, rows from before a reset are dropped, CSV exports escape quotes and neutralise spreadsheet formulas, and times are shown in local time.
 - `cpuUsage.user` / `cpuUsage.system` now report this process's CPU over the last second (% of one core); they were always `0`. `cpuUsage.percent` is unchanged (whole machine).
 
 ---
