@@ -63,9 +63,12 @@
   ],
   "license": "MIT",
   "dependencies": {
-    "compression": "^1.7.4",
+    "compression": "^1.8.2",
     "ioredis": "^5.10.1",
     "on-finished": "^2.4.1"
+  },
+  "engines": {
+    "node": ">=20"
   },
   "peerDependencies": {
     "express": ">=4.0.0"

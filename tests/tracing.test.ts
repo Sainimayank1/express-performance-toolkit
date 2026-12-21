@@ -110,3 +110,27 @@ describe("Tracing Middleware", () => {
     expect(response.body.requestId).toBeUndefined();
   });
 });
+
+describe("Incoming request ID validation", () => {
+  const app = express();
+  app.use(performanceToolkit({ logging: false, dashboard: false }).middleware);
+  app.get("/id", (req, res) => {
+    res.json({ id: req.ept?.requestId });
+  });
+
+  it.each([
+    ["too long", "a".repeat(129)],
+    ["contains spaces", "abc def"],
+    ["contains markup", "<script>x</script>"],
+  ])("replaces an incoming ID that %s", async (_why, bad) => {
+    const res = await request(app).get("/id").set("x-request-id", bad);
+    expect(res.headers["x-request-id"]).toMatch(/^req_/);
+    expect(res.body.id).toBe(res.headers["x-request-id"]);
+  });
+
+  it("keeps a 128-character plain token", async () => {
+    const ok = "a".repeat(128);
+    const res = await request(app).get("/id").set("x-request-id", ok);
+    expect(res.headers["x-request-id"]).toBe(ok);
+  });
+});

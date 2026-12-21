@@ -13,6 +13,7 @@ All notable changes to this project will be documented in this file.
 - **Health checks run first.** `/health` is answered before rate limiting, logging and caching, so probes are never throttled, never served from cache, and no longer appear in request metrics.
 - **Route keys include the router's mount path.** Routes on `app.use("/users", router)` are tracked as `GET /users/:id` instead of `GET /:id`. Query strings are no longer part of route keys, and unmatched `404`s share one `[unmatched]` entry. Dashboards or alerts keyed on old route names need updating.
 - **Responses are no longer cached when unsafe to share:** requests with an `Authorization` header, and responses that set cookies or send `Cache-Control: private`, `no-store` or `no-cache`.
+- **Node.js 20 or newer** is required (`engines`). Node 18 is end-of-life and is not tested.
 - **`exclude` patterns match whole path segments everywhere.** `"/api"` matches `/api` and `/api/...` but no longer `/apiv2` in the rate limiter, and the logger no longer skips app routes that merely contain `/ept` or `/api/metrics`.
 
 ### 🔒 Security
@@ -57,6 +58,13 @@ All notable changes to this project will be documented in this file.
 - **Redesigned dashboard.** Overview, Routes, Logs, Traffic, Resources and Insights pages with linkable URLs; search, sort and paging on every list; charts for requests, errors, latency, CPU, heap and event loop lag; light and dark themes; a confirm step for reset and cache clearing; keyboard-accessible dialogs; a mobile menu. Cards for features that are off say so instead of showing zeros.
 - Dashboard fixes: an expired session now returns to sign-in (it showed "Connection Lost" forever), one failed poll shows a banner instead of replacing the page, Pause really pauses the live log, requests in the same millisecond are no longer merged, rows from before a reset are dropped, CSV exports escape quotes and neutralise spreadsheet formulas, and times are shown in local time.
 - `cpuUsage.user` / `cpuUsage.system` now report this process's CPU over the last second (% of one core); they were always `0`. `cpuUsage.percent` is unchanged (whole machine).
+- `compression` is now `^1.8.2`, so Brotli support is guaranteed rather than depending on which 1.7.x was installed.
+
+### 🧪 Tests & CI
+
+- CI runs the test suite on Node 20 and 22 against both Express 4 and Express 5, before the UI is built, so tests never depend on a UI build.
+- A separate CI job runs ESLint for the library and the dashboard, a Prettier check, the full build (including the dashboard's TypeScript check) and `npm pack --dry-run`.
+- Regression tests for request-ID validation, serving the dashboard with and without a UI build, and the dashboard's log merging, CSV export and sign-out-on-401 logic.
 
 ---
 

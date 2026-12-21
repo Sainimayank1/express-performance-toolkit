@@ -1,15 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { LogEntry } from "../api";
+import { keyOf, mergeLogs, newestFirst } from "../utils/logs";
 
 const FLUSH_MS = 1000;
 export type StreamState = "connecting" | "open" | "error";
-
-// Servers older than 4.0 send no id; fall back to a composite key.
-const keyOf = (l: LogEntry) =>
-  l.id ?? `${l.timestamp}|${l.method}|${l.path}|${l.requestId ?? ""}`;
-
-const newestFirst = (logs: LogEntry[]) =>
-  [...logs].sort((a, b) => b.timestamp - a.timestamp);
 
 /**
  * Logs from the polled buffer (`seed`) plus the live stream, merged once a
@@ -79,16 +73,8 @@ export function useLiveLogs(
       resetPending.current = false;
       setPending(0);
       setLogs((prev) => {
-        const base = reset ? [] : prev;
-        const seen = new Set(base.map(keyOf));
-        const add = incoming.filter((l) => {
-          const k = keyOf(l);
-          if (seen.has(k)) return false;
-          seen.add(k);
-          return true;
-        });
-        if (!add.length && !reset) return prev;
-        const next = newestFirst([...add, ...base]).slice(0, max);
+        const next = mergeLogs(reset ? [] : prev, incoming, max);
+        if (next === prev) return prev;
         shown.current = new Set(next.map(keyOf));
         return next;
       });

@@ -165,7 +165,8 @@ describe("Smart Rate Limiter", () => {
       dashboard: false,
     });
     app.use(toolkit.middleware);
-    app.get("*", (_req, res) => {
+    // A catch-all that works on Express 4 and 5 (5 rejects the "*" path).
+    app.use((_req, res) => {
       res.send("OK");
     });
 

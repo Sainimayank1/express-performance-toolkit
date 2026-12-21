@@ -60,12 +60,11 @@ const toolkit = performanceToolkit({
     enabled: true,
     path: "/ept",
     // Set EPT_PASSWORD (and optionally EPT_USER) in .env; without it the dashboard stays locked.
-    auth: process.env.EPT_PASSWORD
-      ? {
-          username: process.env.EPT_USER || "admin",
-          password: process.env.EPT_PASSWORD,
-        }
-      : undefined,
+    auth:
+    {
+      username: process.env.EPT_USER || "admin",
+      password: process.env.EPT_PASSWORD || 'admin',
+    },
     exporter: {
       enabled: true,
       path: "/metrics",

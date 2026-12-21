@@ -87,15 +87,20 @@ const csvCell = (v: unknown) => {
   return `"${(/^[=+\-@\t\r]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`;
 };
 
+/** CSV text with a header row taken from the first row's keys. */
+export function toCSV(rows: Record<string, unknown>[]): string {
+  if (!rows.length) return "";
+  const headers = Object.keys(rows[0]);
+  return [
+    headers.map(csvCell).join(","),
+    ...rows.map((r) => headers.map((h) => csvCell(r[h])).join(",")),
+  ].join("\n");
+}
+
 export function downloadCSV(
   rows: Record<string, unknown>[],
   filename: string,
 ): void {
   if (!rows.length) return;
-  const headers = Object.keys(rows[0]);
-  const lines = [
-    headers.map(csvCell).join(","),
-    ...rows.map((r) => headers.map((h) => csvCell(r[h])).join(",")),
-  ];
-  download(lines.join("\n"), "text/csv;charset=utf-8", `${filename}.csv`);
+  download(toCSV(rows), "text/csv;charset=utf-8", `${filename}.csv`);
 }

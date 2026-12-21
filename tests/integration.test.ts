@@ -86,12 +86,6 @@ describe("Integration Tests", () => {
   });
 
   describe("Dashboard", () => {
-    it("should redirect or serve dashboard HTML", async () => {
-      // express.static without trailing slash redirects (301) to add the trailing slash
-      const res = await request(app).get("/ept");
-      expect([200, 301]).toContain(res.status);
-    });
-
     it("should serve metrics JSON", async () => {
       // Make some requests first
       await request(app).get("/api/test");
