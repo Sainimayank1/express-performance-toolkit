@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction, Router } from "express";
 import { randomUUID } from "crypto";
+import compressionMiddleware from "compression";
 import { MetricsStore } from "./store";
 import { createCacheMiddleware } from "./tools/cache";
 import { createCompressionMiddleware } from "./tools/compression";
@@ -32,18 +33,24 @@ import {
   REQUEST_ID_PATTERN,
 } from "./constants";
 
+/** Releases a timer, connection or file handle on toolkit.close(). */
+type Closer = () => Promise<void>;
+
 /** Rate Limiter Setup */
 function setupRateLimiter(
   option: boolean | RateLimitOptions | undefined,
   store: MetricsStore,
   middlewares: any[],
   dashboardPath: string,
-): void {
+): Closer | null {
   const config = normalizeOption<RateLimitOptions>(option, { enabled: false });
   if (config.enabled !== false) {
     config.exclude = [dashboardPath, ...(config.exclude || [])];
-    middlewares.push(createRateLimiter(store, config));
+    const limiter = createRateLimiter(store, config);
+    middlewares.push(limiter);
+    return limiter.close;
   }
+  return null;
 }
 
 /** Logger Setup */
@@ -52,13 +59,16 @@ function setupLogger(
   store: MetricsStore,
   middlewares: any[],
   dashboardPath: string,
-): void {
+): Closer | null {
   const config = normalizeOption<LoggerOptions>(option, { enabled: true });
   store.loggingConfig = config;
   if (config.enabled !== false) {
     config.exclude = [dashboardPath, ...(config.exclude || [])];
-    middlewares.push(createLoggerMiddleware(config, store, dashboardPath));
+    const logger = createLoggerMiddleware(config, store);
+    middlewares.push(logger);
+    return logger.close;
   }
+  return null;
 }
 
 /** Cache Setup */
@@ -83,12 +93,12 @@ function setupCompression(
   option: boolean | CompressionOptions | undefined,
   middlewares: any[],
   store: MetricsStore,
-  dashboardPath: string,
-): void {
+): boolean {
   const config = normalizeOption<CompressionOptions>(option, { enabled: true });
   if (config.enabled !== false) {
-    middlewares.push(createCompressionMiddleware(config, store, dashboardPath));
+    middlewares.push(createCompressionMiddleware(config, store));
   }
+  return config.enabled !== false;
 }
 
 /** Query Helper Setup */
@@ -193,7 +203,7 @@ function setupAlertManager(
 function setupHistory(
   option: boolean | HistoryOptions | undefined,
   store: MetricsStore,
-): void {
+): Closer | null {
   const config = normalizeOption<HistoryOptions>(option, { enabled: true });
   if (config.enabled !== false) {
     const intervalMs = config.intervalMs || DEFAULT_HISTORY_INTERVAL;
@@ -208,7 +218,9 @@ function setupHistory(
 
     // Take immediate first snapshot
     store.takeSnapshot();
+    return async () => clearInterval(interval);
   }
+  return null;
 }
 
 /** Composition Helpers */
@@ -238,6 +250,7 @@ function createComposedMiddleware(middlewares: any[]) {
 
 /**
  * Normalize a boolean | object option into a config object.
+ * Passing an options object turns the feature on unless it says `enabled: false`.
  */
 function normalizeOption<T extends { enabled?: boolean }>(
   value: boolean | T | undefined,
@@ -246,7 +259,7 @@ function normalizeOption<T extends { enabled?: boolean }>(
   if (value === true) return { ...defaults, enabled: true };
   if (value === false) return { ...defaults, enabled: false };
   if (value && typeof value === "object") {
-    return { ...defaults, ...value };
+    return { ...defaults, enabled: true, ...value };
   }
   return defaults;
 }
@@ -292,16 +305,33 @@ export function performanceToolkit(
   });
   const dashboardPath = dashboardConfig.path || DEFAULT_DASHBOARD_PATH;
 
-  // 2. Setup Middlewares (Order is critical for performance/security)
+  // 2. Setup Middlewares. Order matters:
+  //  - health answers before rate limiting, logging and caching;
+  //  - the logger wraps compression, so it counts compressed bytes;
+  //  - compression wraps the cache, so cache hits are compressed too.
   setupTracing(options.tracing, middlewares);
-  setupRateLimiter(options.rateLimit, store, middlewares, dashboardPath);
-  setupLogger(options.logging, store, middlewares, dashboardPath);
-  const cache = setupCache(options.cache, store, middlewares, dashboardPath);
-  setupCompression(options.compression, middlewares, store, dashboardPath);
-  setupQueryHelper(options.queryHelper, middlewares);
   setupHealthCheck(options.health, middlewares, store);
+  const closeRateLimiter = setupRateLimiter(
+    options.rateLimit,
+    store,
+    middlewares,
+    dashboardPath,
+  );
+  const closeLogger = setupLogger(
+    options.logging,
+    store,
+    middlewares,
+    dashboardPath,
+  );
+  const compressionOn = setupCompression(
+    options.compression,
+    middlewares,
+    store,
+  );
+  const cache = setupCache(options.cache, store, middlewares, dashboardPath);
+  setupQueryHelper(options.queryHelper, middlewares);
   const alerter = setupAlertManager(options.alerts, store);
-  setupHistory(options.history, store);
+  const closeHistory = setupHistory(options.history, store);
 
   const mainRouter = Router();
 
@@ -312,16 +342,38 @@ export function performanceToolkit(
       ...dashboardConfig,
       path: dashboardPath,
     });
-    mainRouter.use(dashboardPath, dashboardRouter);
+    // Plain compression for the UI bundle and API; no compression stats.
+    if (compressionOn) {
+      mainRouter.use(dashboardPath, compressionMiddleware(), dashboardRouter);
+    } else {
+      mainRouter.use(dashboardPath, dashboardRouter);
+    }
   }
 
   mainRouter.use(createComposedMiddleware(middlewares));
+
+  const closers: Closer[] = [
+    async () => store.close(),
+    async () => alerter?.stop(),
+    closeHistory,
+    closeRateLimiter,
+    closeLogger,
+    cache?.close,
+  ].filter((fn): fn is Closer => typeof fn === "function");
+
+  let closing: Promise<void> | null = null;
+  const close = (): Promise<void> => {
+    // allSettled: one failing closer (e.g. Redis already gone) must not skip the rest
+    closing ??= Promise.allSettled(closers.map((fn) => fn())).then(() => {});
+    return closing;
+  };
 
   return {
     middleware: mainRouter,
     store,
     cache,
     alerter,
+    close,
   } as ToolkitInstance;
 }
 

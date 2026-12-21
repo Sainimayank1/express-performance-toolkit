@@ -88,6 +88,7 @@ export const MAX_COMPRESSED_EVENTS = 100;
 export const DEFAULT_MAX_LOGS = 1000;
 export const DEFAULT_HISTORY_INTERVAL = 30000; // 30 seconds
 export const DEFAULT_HISTORY_MAX_POINTS = 60; // 30 minutes
+export const LAG_RESOLUTION_MS = 10; // event loop delay histogram sampling interval
 
 // Session Store
 export const DEFAULT_SESSION_TTL = 24 * 60 * 60 * 1000; // 24 hours

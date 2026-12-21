@@ -57,7 +57,7 @@ export function analyzeMetrics(metrics: Metrics): Insight[] {
           "### Recommended Actions",
           "1. **Use JOINs or eager loading:** Replace individual queries with batch operations (e.g., `SELECT * FROM profiles WHERE user_id IN (...)`).",
           "2. **Use DataLoader pattern:** Batch and deduplicate queries per request cycle.",
-          "3. **Enable query logging:** Use `req.perfToolkit.trackQuery()` to identify which queries are causing the issue.",
+          "3. **Enable query logging:** Use `req.ept.trackQuery()` to identify which queries are causing the issue.",
           "4. **Consider caching:** Cache frequently-queried related data to reduce database hits.",
         ].join("\n"),
       });
@@ -93,8 +93,10 @@ export function analyzeMetrics(metrics: Metrics): Insight[] {
     }
 
     // 4. Rate Limiting Insights
-    if (stats.rateLimitHits > stats.count * 0.1) {
-      const blockRate = Math.round((stats.rateLimitHits / stats.count) * 100);
+    // Blocked requests never reach the logger, so they aren't in stats.count.
+    const attempts = stats.count + stats.rateLimitHits;
+    if (stats.rateLimitHits > 0 && stats.rateLimitHits > attempts * 0.1) {
+      const blockRate = Math.round((stats.rateLimitHits / attempts) * 100);
       insights.push({
         type: "info",
         key: `rate-limit-activity:${path}`,

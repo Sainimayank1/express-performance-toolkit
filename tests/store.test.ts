@@ -179,3 +179,65 @@ describe("MetricsStore", () => {
     });
   });
 });
+
+describe("MetricsStore route keys, gauges and reset", () => {
+  let store: MetricsStore;
+  beforeEach(() => {
+    store = new MetricsStore();
+  });
+  afterEach(() => store.close());
+
+  const entry = (overrides: Partial<LogEntry> = {}): LogEntry => ({
+    method: "GET",
+    path: "/a",
+    statusCode: 200,
+    responseTime: 5,
+    timestamp: Date.now(),
+    bytesSent: 10,
+    slow: false,
+    cached: false,
+    ...overrides,
+  });
+
+  it("keys routes without the query string", () => {
+    store.recordLog(entry({ path: "/search?q=1" }));
+    store.recordLog(entry({ path: "/search?q=2" }));
+    expect(Object.keys(store.getMetrics().routes)).toEqual(["GET /search"]);
+  });
+
+  it("buckets unmatched 404s into one route", () => {
+    store.recordLog(entry({ path: "/wp-admin", statusCode: 404 }));
+    store.recordLog(entry({ path: "/.env", statusCode: 404 }));
+    expect(Object.keys(store.getMetrics().routes)).toEqual(["GET [unmatched]"]);
+  });
+
+  it("counts rate-limit hits without creating empty routes", () => {
+    store.recordRateLimitHit("GET /x/1", "1.2.3.4", "GET", "/x/1");
+    expect(store.getMetrics().routes).toEqual({});
+
+    store.recordLog(entry({ path: "/x/1" }));
+    store.recordRateLimitHit("GET /x/1", "1.2.3.4", "GET", "/x/1");
+    const metrics = store.getMetrics();
+    expect(metrics.routes["GET /x/1"].rateLimitHits).toBe(1);
+    expect(metrics.rateLimitHits).toBe(2);
+  });
+
+  it("reports the cache size gauge and keeps it across reset", () => {
+    store.setCacheSize(3);
+    expect(store.getMetrics().cacheSize).toBe(3);
+    store.reset();
+    expect(store.getMetrics().cacheSize).toBe(3);
+  });
+
+  it("reset clears totalBytesSent", () => {
+    store.recordLog(entry({ bytesSent: 500 }));
+    store.reset();
+    expect(store.getMetrics().totalBytesSent).toBe(0);
+  });
+
+  it("reports near-zero event loop lag when idle (not the 10ms resolution)", async () => {
+    await new Promise((r) => setTimeout(r, 250));
+    (store as any).sampleEventLoopLag();
+    expect(store.getMetrics().eventLoopLag).toBeLessThan(8);
+  });
+});

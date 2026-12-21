@@ -242,3 +242,152 @@ describe("Integration Tests", () => {
     });
   });
 });
+
+describe("Toolkit composition", () => {
+  const gzip = { "Accept-Encoding": "gzip" };
+
+  it("an options object turns a feature on without enabled: true", async () => {
+    const toolkit = performanceToolkit({
+      cache: { ttl: 60_000 },
+      rateLimit: { max: 1, windowMs: 60_000 },
+      dashboard: false,
+      logging: false,
+    });
+    const app = express();
+    app.use(toolkit.middleware);
+    app.get("/a", (_req, res) => {
+      res.send("a");
+    });
+
+    expect(toolkit.cache).not.toBeNull();
+    await request(app).get("/a").expect(200);
+    await request(app).get("/a").expect(429);
+    await toolkit.close();
+  });
+
+  it("answers health checks before caching, rate limiting and logging", async () => {
+    const toolkit = performanceToolkit({
+      cache: {},
+      rateLimit: { max: 1, windowMs: 60_000 },
+      logging: { console: false },
+      health: true,
+      dashboard: false,
+    });
+    const app = express();
+    app.use(toolkit.middleware);
+
+    for (let i = 0; i < 3; i++) {
+      const res = await request(app).get("/health").expect(200);
+      expect(res.headers["x-cache"]).toBeUndefined();
+    }
+    expect(toolkit.store.getMetrics().totalRequests).toBe(0);
+    await toolkit.close();
+  });
+
+  it("tracks queries when the query helper runs without the logger", async () => {
+    const toolkit = performanceToolkit({
+      queryHelper: { threshold: 10 },
+      logging: false,
+      dashboard: false,
+    });
+    const app = express();
+    app.use(toolkit.middleware);
+    app.get("/q", (req, res) => {
+      req.ept!.trackQuery("users");
+      res.json({ queryCount: req.ept!.queryCount });
+    });
+
+    const res = await request(app).get("/q");
+    expect(res.body.queryCount).toBe(1);
+    await toolkit.close();
+  });
+
+  it("compresses cache hits and reports the cache size", async () => {
+    const toolkit = performanceToolkit({
+      cache: {},
+      compression: { threshold: 0 },
+      logging: false,
+      dashboard: false,
+    });
+    const app = express();
+    app.use(toolkit.middleware);
+    app.get("/big", (_req, res) => {
+      res.type("text").send("hello ".repeat(500));
+    });
+
+    const miss = await request(app).get("/big").set(gzip);
+    const hit = await request(app).get("/big").set(gzip);
+    expect(miss.headers["content-encoding"]).toBe("gzip");
+    expect(hit.headers["x-cache"]).toBe("HIT");
+    expect(hit.headers["content-encoding"]).toBe("gzip");
+    expect(hit.text).toBe("hello ".repeat(500));
+    expect(toolkit.store.getMetrics().cacheSize).toBe(1);
+    await toolkit.close();
+  });
+
+  it("close() can be called more than once", async () => {
+    const toolkit = performanceToolkit({ dashboard: false });
+    await Promise.all([toolkit.close(), toolkit.close()]);
+    await expect(toolkit.close()).resolves.toBeUndefined();
+  });
+});
+
+describe("Dashboard routes", () => {
+  let warn: jest.SpyInstance;
+  beforeEach(() => {
+    warn = jest.spyOn(console, "warn").mockImplementation(() => {});
+  });
+  afterEach(() => warn.mockRestore());
+
+  function setup(extra: Record<string, unknown> = {}) {
+    const toolkit = performanceToolkit({
+      dashboard: { auth: null },
+      logging: { console: false },
+      ...extra,
+    });
+    const app = express();
+    app.use(toolkit.middleware);
+    return { app, toolkit };
+  }
+
+  it("returns a JSON 404 for unknown API paths", async () => {
+    const { app, toolkit } = setup();
+    const res = await request(app).get("/ept/api/nope").expect(404);
+    expect(res.body).toEqual({ error: "Not found" });
+    await toolkit.close();
+  });
+
+  it("compresses dashboard API responses", async () => {
+    const { app, toolkit } = setup();
+    app.get("/a", (_req, res) => {
+      res.send("a");
+    });
+    for (let i = 0; i < 5; i++) await request(app).get("/a"); // fill recentLogs past 1KB
+    const res = await request(app)
+      .get("/ept/api/metrics")
+      .set("Accept-Encoding", "gzip")
+      .expect(200);
+    expect(res.headers["content-encoding"]).toBe("gzip");
+    // dashboard traffic stays out of the app's compression stats
+    expect(toolkit.store.getMetrics().compressedEvents).toHaveLength(0);
+    await toolkit.close();
+  });
+
+  it("downloads the plain log file when rotation is not set", async () => {
+    const fs = require("fs");
+    const os = require("os");
+    const path = require("path");
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ept-dl-"));
+    const file = path.join(dir, "app.log");
+    const today = new Date().toISOString().split("T")[0];
+    fs.writeFileSync(file, "plain\n");
+    fs.writeFileSync(path.join(dir, `app-${today}.log`), "dated\n");
+
+    const { app, toolkit } = setup({ logging: { console: false, file } });
+    const res = await request(app).get("/ept/api/logs/download").expect(200);
+    expect(res.text).toBe("plain\n");
+
+    await toolkit.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+});

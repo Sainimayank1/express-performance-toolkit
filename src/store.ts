@@ -16,6 +16,7 @@ import {
   MAX_BLOCKED_EVENTS,
   MAX_COMPRESSED_EVENTS,
   DEFAULT_HISTORY_MAX_POINTS,
+  LAG_RESOLUTION_MS,
 } from "./constants";
 
 /**
@@ -56,6 +57,7 @@ export class MetricsStore extends EventEmitter {
   };
 
   private histogram: ReturnType<typeof monitorEventLoopDelay>;
+  private currentLag: number = 0;
   private lastCpuUsage: { idle: number; total: number } | null = null;
   private currentCpuPercent: number = 0;
   private cpuInterval: NodeJS.Timeout | null = null;
@@ -77,6 +79,8 @@ export class MetricsStore extends EventEmitter {
 
   constructor(options: { maxLogs?: number; maxHistoryPoints?: number } = {}) {
     super();
+    // One "log" listener per open dashboard stream; they are removed on disconnect.
+    this.setMaxListeners(0);
     this.maxLogs = options.maxLogs || DEFAULT_MAX_LOGS;
     this.maxHistoryPoints =
       options.maxHistoryPoints || DEFAULT_HISTORY_MAX_POINTS;
@@ -99,9 +103,19 @@ export class MetricsStore extends EventEmitter {
       totalErrors: 0,
       startTime: Date.now(),
     };
-    this.histogram = monitorEventLoopDelay({ resolution: 10 });
+    this.histogram = monitorEventLoopDelay({
+      resolution: LAG_RESOLUTION_MS,
+    });
     this.histogram.enable();
     this.startCpuMonitoring();
+  }
+
+  /** Stop background sampling and drop stream listeners (used by toolkit.close()). */
+  close(): void {
+    if (this.cpuInterval) clearInterval(this.cpuInterval);
+    this.cpuInterval = null;
+    this.histogram.disable();
+    this.removeAllListeners("log");
   }
 
   /**
@@ -133,6 +147,7 @@ export class MetricsStore extends EventEmitter {
     // Update every second to provide stable metrics decoupled from dashboard polling frequency
     this.cpuInterval = setInterval(() => {
       this.calculateCpuUsage();
+      this.sampleEventLoopLag();
     }, 1000);
 
     // Ensure the interval doesn't keep the process alive
@@ -168,6 +183,20 @@ export class MetricsStore extends EventEmitter {
     this.lastCpuUsage = { idle: totalIdle, total: totalTick };
   }
 
+  /**
+   * Average event loop delay over the last second. The histogram records the
+   * whole timer interval, so its resolution is subtracted (an idle loop reads 0, not 10ms).
+   */
+  private sampleEventLoopLag(): void {
+    if (this.histogram.count > 0) {
+      this.currentLag = Math.max(
+        0,
+        Math.round(this.histogram.mean / 1e6 - LAG_RESOLUTION_MS),
+      );
+    }
+    this.histogram.reset();
+  }
+
   /** Add a request log entry to the circular buffer (O(1)). */
   recordLog(log: LogEntry): void {
     this.logs[this.logHead] = log;
@@ -182,9 +211,13 @@ export class MetricsStore extends EventEmitter {
     // Track status codes
     this.stats.totalBytesSent += log.bytesSent;
 
-    // Track per-route stats
-    // Use normalized path (routePattern) if available, fallback to actual path
-    const routeKey = `${log.method} ${log.routePattern || log.path}`;
+    // Track per-route stats under the route pattern (/users/:id). Without one,
+    // use the path minus its query string; unmatched 404s share one bucket so
+    // scanners can't fill the route table.
+    const routeKey = `${log.method} ${
+      log.routePattern ||
+      (log.statusCode === 404 ? "[unmatched]" : log.path.split("?")[0])
+    }`;
 
     if (!this.stats.routes[routeKey]) {
       // Prevent unbounded growth of the routes map
@@ -263,13 +296,10 @@ export class MetricsStore extends EventEmitter {
     this.blockedHead = (this.blockedHead + 1) % MAX_BLOCKED_EVENTS;
     if (this.blockedCount < MAX_BLOCKED_EVENTS) this.blockedCount++;
 
-    if (!this.stats.routes[routeKey]) {
-      if (Object.keys(this.stats.routes).length >= this.maxRoutes) {
-        return; // Don't track rate limits for new routes if at capacity
-      }
-      this.stats.routes[routeKey] = this.createNewRouteStats();
-    }
-    this.stats.routes[routeKey].rateLimitHits++;
+    // Blocked requests never reach routing, so only a route already seen under
+    // the same key gets the hit; creating one here made empty phantom routes.
+    const route = this.stats.routes[routeKey];
+    if (route) route.rateLimitHits++;
   }
 
   recordCompression(
@@ -336,7 +366,7 @@ export class MetricsStore extends EventEmitter {
       avgResponseTime,
       cpuPercent: this.currentCpuPercent,
       memoryUsed: Math.round(process.memoryUsage().heapUsed / 1024 / 1024), // MB
-      eventLoopLag: Math.round(this.histogram.mean / 1e6),
+      eventLoopLag: this.currentLag,
     };
 
     this.history[this.historyHead] = snapshot;
@@ -393,7 +423,7 @@ export class MetricsStore extends EventEmitter {
       cacheHits: this.stats.cacheHits,
       cacheMisses: this.stats.cacheMisses,
       cacheHitRate: this.calculateCacheHitRate(),
-      cacheSize: 0, // Will be populated in index.ts if cache is enabled
+      cacheSize: this.stats.cacheSize,
       totalBytesSent: this.stats.totalBytesSent,
       avgResponseSize:
         this.stats.totalRequests > 0
@@ -407,7 +437,7 @@ export class MetricsStore extends EventEmitter {
         fileEnabled: this.loggingConfig ? !!this.loggingConfig.file : false,
         fileName: this.loggingConfig ? this.loggingConfig.file : undefined,
       },
-      eventLoopLag: Math.round(this.histogram.mean / 1e6),
+      eventLoopLag: this.currentLag,
       memoryUsage: {
         rss: mem.rss,
         heapTotal: mem.heapTotal,
@@ -477,7 +507,8 @@ export class MetricsStore extends EventEmitter {
     this.stats.rateLimitHits = 0;
     this.stats.cacheHits = 0;
     this.stats.cacheMisses = 0;
-    this.stats.cacheSize = 0;
+    this.stats.totalBytesSent = 0;
+    // cacheSize is a gauge of the live cache, not a counter, so it survives a reset.
     this.stats.statusCodes = {};
     this.stats.routes = {};
     this.stats.startTime = Date.now();
@@ -497,8 +528,7 @@ export class MetricsStore extends EventEmitter {
       timestamp: Date.now(),
     };
     this.stats.totalErrors = 0;
-    this.histogram.disable();
-    this.histogram = monitorEventLoopDelay({ resolution: 10 });
-    this.histogram.enable();
+    this.histogram.reset();
+    this.currentLag = 0;
   }
 }

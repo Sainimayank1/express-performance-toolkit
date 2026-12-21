@@ -14,6 +14,7 @@ import {
   LOGIN_MAX_ATTEMPTS,
   LOGIN_LOCKOUT_MS,
   MAX_TRACKED_LOGIN_IPS,
+  DEFAULT_LOG_OPTIONS,
 } from "../constants";
 import { SessionStore } from "./session";
 import { PrometheusExporter } from "../tools/exporter";
@@ -274,7 +275,7 @@ export function createDashboardRouter(
       let activePath = basePath;
 
       // Support rotation log filename matching LogRotator
-      if (logConfig.rotation !== false) {
+      if (logConfig.rotation ?? DEFAULT_LOG_OPTIONS.rotation) {
         const ext = path.extname(basePath);
         const base = path.basename(basePath, ext);
         const logDir = path.dirname(basePath);
@@ -301,6 +302,11 @@ export function createDashboardRouter(
   router.post(API_RESET_PATH, requireAuth, (_req: Request, res: Response) => {
     store.reset();
     res.json({ success: true, message: "Metrics reset" });
+  });
+
+  // Unknown API paths get a JSON 404 rather than the SPA's index.html.
+  router.use("/api", (_req: Request, res: Response) => {
+    res.status(404).json({ error: "Not found" });
   });
 
   // Lazy-load dashboard UI assets to reduce initial middleware overhead
@@ -331,7 +337,17 @@ export function createDashboardRouter(
   // (e.g. /routes, /logs, /insights — handled by React Router on the client)
   router.use((_req, res) => {
     const indexPath = path.join(getUiPath(), "index.html");
-    res.sendFile(indexPath);
+    res.sendFile(indexPath, (err) => {
+      if (err && !res.headersSent) {
+        res
+          .status(503)
+          .type("text/plain")
+          .send(
+            "Dashboard UI files are missing. Reinstall express-performance-toolkit, " +
+              "or run `npm run build:ui` when working from a source checkout.",
+          );
+      }
+    });
   });
 
   return router;

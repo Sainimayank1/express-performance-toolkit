@@ -278,6 +278,34 @@ describe("AlertManager", () => {
   });
 });
 
+describe("generic webhook payload", () => {
+  it("describes the alert when the rule has no message", async () => {
+    const http = require("http");
+    const received = new Promise<any>((resolve) => {
+      const server = http.createServer((req: any, res: any) => {
+        let body = "";
+        req.on("data", (c: Buffer) => (body += c));
+        req.on("end", () => {
+          res.end("ok");
+          server.close();
+          resolve(JSON.parse(body));
+        });
+      });
+      server.listen(0, () => {
+        const store = makeMockStore({ avgResponseTime: 9000 });
+        createAlertManager(store, {
+          webhooks: [`http://127.0.0.1:${server.address().port}/hook`],
+          rules: [{ metric: "avgResponseTime", threshold: 5000 }],
+        }).check();
+      });
+    });
+
+    const payload = await received;
+    expect(payload.rule.message).not.toContain("undefined");
+    expect(payload.rule.message).toContain("avgResponseTime");
+  });
+});
+
 // ─── Integration Tests ────────────────────────────────────────────────
 
 describe("Alert integration with performanceToolkit", () => {

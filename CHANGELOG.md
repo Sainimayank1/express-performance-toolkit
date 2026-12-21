@@ -9,6 +9,11 @@ All notable changes to this project will be documented in this file.
 - **No built-in dashboard credentials.** The `admin` / `ept-toolkit` default is gone. If `dashboard.auth` is not set, the dashboard and its API respond `403` with setup instructions, and a warning is logged at startup. Set `dashboard.auth = { username, password }`, or pass `auth: null` to disable authentication explicitly (a warning is logged).
 - **Request body capture is opt-in.** Bodies are no longer stored unless `logging.captureBody: true`. When enabled, values of sensitive keys (password, token, secret, api key, cookie, session, card...) are replaced with `[REDACTED]`, and bodies over 4 KB are replaced by a size note.
 - **Session cookie is `SameSite=Strict`** (was `Lax`), and is marked `Secure` on HTTPS requests.
+- **An options object turns its feature on.** `cache: { ttl: 30000 }` now enables the cache; before, the object was silently ignored unless it also said `enabled: true` (same for `rateLimit` and `queryHelper`). Use `enabled: false` to keep a configured feature off.
+- **Health checks run first.** `/health` is answered before rate limiting, logging and caching, so probes are never throttled, never served from cache, and no longer appear in request metrics.
+- **Route keys include the router's mount path.** Routes on `app.use("/users", router)` are tracked as `GET /users/:id` instead of `GET /:id`. Query strings are no longer part of route keys, and unmatched `404`s share one `[unmatched]` entry. Dashboards or alerts keyed on old route names need updating.
+- **Responses are no longer cached when unsafe to share:** requests with an `Authorization` header, and responses that set cookies or send `Cache-Control: private`, `no-store` or `no-cache`.
+- **`exclude` patterns match whole path segments everywhere.** `"/api"` matches `/api` and `/api/...` but no longer `/apiv2` in the rate limiter, and the logger no longer skips app routes that merely contain `/ept` or `/api/metrics`.
 
 ### 🔒 Security
 
@@ -26,6 +31,24 @@ All notable changes to this project will be documented in this file.
 - `tracing.headerName` now matches incoming headers case-insensitively.
 - The session cookie parser no longer accepts cookies whose name merely ends in `ept-auth`.
 - A disabled dashboard no longer creates a session store.
+- Slow requests were counted twice.
+- `cacheSize` in metrics was always `0`; it now reports the in-memory cache's entry count.
+- Metrics reset now also clears `totalBytesSent`.
+- Event loop lag read about 10 ms on an idle process (the sampling resolution) and never recovered from old spikes; it is now the average over the last second.
+- Rate-limited requests no longer create empty routes, and the block-rate insight no longer shows `Infinity%`.
+- `queryCount` was `NaN` when the query helper ran with logging disabled.
+- Cache hits are now compressed, and the dashboard's UI and API responses are compressed when compression is enabled.
+- Cached text and HTML responses were replayed as `application/json`.
+- Error messages in logs are no longer binary noise when the error response was compressed; captured error bodies are capped at 4 KB.
+- Prometheus output now groups each metric family's samples under its own `HELP`/`TYPE` lines and escapes label values, so strict parsers accept it.
+- Generic alert webhooks sent `"undefined"` as the message for rules without one.
+- The log download endpoint picked a date-stamped file when rotation was not enabled.
+- Unknown dashboard API paths return a JSON `404`; a missing UI build returns a `503` with instructions instead of a `500`.
+- Redis: ioredis is loaded only when Redis is configured; the client keeps reconnecting instead of giving up after 3 tries, commands fail fast while it is down (cache misses, rate limiting fails open), the rate-limit counter and its expiry are set atomically, and cache clearing uses `SCAN` instead of `KEYS`. Connection errors are logged once per outage.
+
+### ✨ Added
+
+- `toolkit.close()` stops background timers and closes Redis connections and the log file, for clean shutdowns and test teardown.
 
 ---
 

@@ -110,3 +110,90 @@ describe("Logger file output", () => {
     fs.rmSync(dir, { recursive: true, force: true });
   });
 });
+
+describe("Logger route keys and exclusions", () => {
+  function setup(logging: LoggerOptions = {}) {
+    const toolkit = performanceToolkit({
+      logging: { console: false, ...logging },
+      dashboard: false,
+    });
+    const app = express();
+    app.use(toolkit.middleware);
+    return { app, toolkit };
+  }
+
+  it("prefixes route patterns with the router's mount path", async () => {
+    const { app, toolkit } = setup();
+    const users = express.Router();
+    users.get("/:id", (_req, res) => res.send("u"));
+    const posts = express.Router();
+    posts.get("/:id", (_req, res) => res.send("p"));
+    app.use("/users", users);
+    app.use("/posts", posts);
+
+    await request(app).get("/users/1");
+    await request(app).get("/users/2");
+    await request(app).get("/posts/1");
+    await settle();
+
+    const routes = toolkit.store.getMetrics().routes;
+    expect(Object.keys(routes).sort()).toEqual([
+      "GET /posts/:id",
+      "GET /users/:id",
+    ]);
+    expect(routes["GET /users/:id"].count).toBe(2);
+    await toolkit.close();
+  });
+
+  it("logs app paths that merely contain toolkit path names", async () => {
+    const { app, toolkit } = setup();
+    app.get("/v1/api/metrics", (_req, res) => res.send("app metrics"));
+    app.get("/reports/ept", (_req, res) => res.send("report"));
+
+    await request(app).get("/v1/api/metrics");
+    await request(app).get("/reports/ept");
+    await settle();
+
+    expect(toolkit.store.getMetrics().totalRequests).toBe(2);
+    await toolkit.close();
+  });
+
+  it("counts a slow request once", async () => {
+    const { app, toolkit } = setup({ slowRequestThreshold: 0 });
+    app.get("/s", (_req, res) => res.send("s"));
+    await request(app).get("/s");
+    await settle();
+    expect(toolkit.store.getMetrics().slowRequests).toBe(1);
+    await toolkit.close();
+  });
+
+  it("keeps at most 4KB of an error response body", async () => {
+    const { app, toolkit } = setup();
+    app.get("/boom", (_req, res) => res.status(500).send("x".repeat(20_000)));
+    await request(app).get("/boom").set("Accept-Encoding", "identity");
+    await settle();
+    const [log] = toolkit.store.getMetrics().recentLogs;
+    expect(log.error).toBe("x".repeat(4096));
+    await toolkit.close();
+  });
+
+  it("does not log compressed error bodies as the error message", async () => {
+    const { app, toolkit } = setup();
+    app.get("/boom", (_req, res) => res.status(500).send("x".repeat(20_000)));
+    await request(app).get("/boom").set("Accept-Encoding", "gzip");
+    await settle();
+    const [log] = toolkit.store.getMetrics().recentLogs;
+    expect(log.statusCode).toBe(500);
+    expect(log.error).toBeUndefined();
+    await toolkit.close();
+  });
+
+  it("logs a small JSON error message", async () => {
+    const { app, toolkit } = setup();
+    app.get("/bad", (_req, res) => res.status(400).json({ error: "bad id" }));
+    await request(app).get("/bad").set("Accept-Encoding", "gzip");
+    await settle();
+    expect(toolkit.store.getMetrics().recentLogs[0].error).toBe("bad id");
+    await toolkit.close();
+  });
+});

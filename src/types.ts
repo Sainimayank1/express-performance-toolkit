@@ -13,6 +13,11 @@ export interface ToolkitInstance {
   store: MetricsStore;
   /** The alert manager instance (if alerts are configured) */
   alerter: AlertManager | null;
+  /**
+   * Stop background timers and close Redis connections and log files.
+   * Call on shutdown (e.g. in a SIGTERM handler or test teardown).
+   */
+  close: () => Promise<void>;
 }
 
 // ─── Configuration Types ─────────────────────────────────────────────
@@ -411,12 +416,16 @@ export interface CacheAdapter<T = CacheEntry> {
   delete(key: string): boolean | void | Promise<boolean | void>;
   clear(): void | Promise<void>;
   readonly size: number;
+  /** Release connections (e.g. Redis). Optional for custom adapters. */
+  close?(): void | Promise<void>;
 }
 
 export interface CacheMiddleware {
   (req: Request, res: Response, next: NextFunction): void;
   clear: () => void | Promise<void>;
   delete: (key: string) => boolean | void | Promise<boolean | void>;
+  /** Close the underlying adapter (called by toolkit.close()). */
+  close: () => Promise<void>;
   adapter: CacheAdapter;
 }
 

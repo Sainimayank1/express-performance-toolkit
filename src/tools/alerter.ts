@@ -156,14 +156,18 @@ function buildGenericPayload(
   value: number,
   ruleId: string,
 ): object {
+  const comparator = rule.comparator ?? ">";
+  const description =
+    rule.message ||
+    `Metric ${rule.metric} is ${value.toFixed(2)} (threshold: ${comparator} ${rule.threshold})`;
   return {
     event: "ept.alert",
     rule: {
       id: ruleId,
       metric: rule.metric,
       threshold: rule.threshold,
-      comparator: rule.comparator ?? ">",
-      message: `${rule.message} \n Rule ID: \`${ruleId}\` | Powered by express-performance-toolkit`,
+      comparator,
+      message: `${description} \n Rule ID: \`${ruleId}\` | Powered by express-performance-toolkit`,
     },
     value,
     timestamp: Date.now(),

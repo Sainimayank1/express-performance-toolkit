@@ -112,3 +112,44 @@ describe("PrometheusExporter", () => {
     expect(result).toContain("myapp_uptime_seconds 60");
   });
 });
+
+describe("PrometheusExporter format", () => {
+  const base = {
+    statusCodes: {},
+    memoryUsage: { rss: 0, heapTotal: 0, heapUsed: 0, heapLimit: 0 },
+    cpuUsage: { user: 0, system: 0, percent: 0 },
+  } as unknown as Metrics;
+  const route = {
+    count: 1,
+    totalTime: 1,
+    avgTime: 1,
+    slowCount: 0,
+    highQueryCount: 0,
+    rateLimitHits: 0,
+    totalBytes: 0,
+    avgSize: 0,
+  };
+
+  it("keeps each metric family's samples together", () => {
+    const text = new PrometheusExporter().export({
+      ...base,
+      routes: { "GET /a": route, "GET /b": route },
+    });
+    // Within a family, every sample line must share the family's name.
+    let family = "";
+    for (const line of text.trim().split("\n")) {
+      const type = line.match(/^# TYPE (\S+)/);
+      if (type) family = type[1];
+      else if (!line.startsWith("#"))
+        expect(line.split(/[{ ]/)[0]).toBe(family);
+    }
+  });
+
+  it("escapes label values", () => {
+    const text = new PrometheusExporter().export({
+      ...base,
+      routes: { 'GET /a"b\\c\nd': route },
+    });
+    expect(text).toContain('route="/a\\"b\\\\c\\nd"');
+  });
+});

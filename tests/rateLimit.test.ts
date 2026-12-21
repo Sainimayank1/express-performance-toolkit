@@ -158,19 +158,56 @@ describe("Smart Rate Limiter", () => {
     expect(res.headers["x-ratelimit-reset"]).toBeDefined();
   });
 
-  it("should accept redis config without error", () => {
-    // This test verifies that the rate limiter accepts a redis config
-    // without throwing during initialization (Redis connection will fail
-    // gracefully in the background, and requests fail-open)
-    expect(() => {
-      performanceToolkit({
-        rateLimit: {
-          enabled: true,
-          windowMs: 1000,
-          max: 10,
-          redis: { host: "127.0.0.1", port: 63790 }, // Invalid port — won't connect
-        },
-      });
-    }).not.toThrow();
+  it("excludes a path and its sub-paths, not paths that share a prefix", async () => {
+    const app = express();
+    const toolkit = performanceToolkit({
+      rateLimit: { windowMs: 60_000, max: 1, exclude: ["/api"] },
+      dashboard: false,
+    });
+    app.use(toolkit.middleware);
+    app.get("*", (_req, res) => {
+      res.send("OK");
+    });
+
+    await request(app).get("/api/a").expect(200);
+    await request(app).get("/api/b").expect(200);
+    await request(app).get("/apiv2").expect(200); // first counted request
+    await request(app).get("/apiv2").expect(429);
+    await toolkit.close();
+  });
+
+  it("fails open quickly when Redis is unreachable, and close() releases it", async () => {
+    const errorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+    const toolkit = performanceToolkit({
+      rateLimit: {
+        enabled: true,
+        windowMs: 1000,
+        max: 10,
+        // Nothing listens here. disconnectTimeout: ioredis otherwise keeps a
+        // 2s timer after closing a failed socket, which delays Jest's exit.
+        redis: { host: "127.0.0.1", port: 63790, disconnectTimeout: 10 },
+      },
+      dashboard: false,
+    });
+    const app = express();
+    app.use(toolkit.middleware);
+    app.get("/api", (_req, res) => {
+      res.send("OK");
+    });
+
+    try {
+      const started = Date.now();
+      await request(app).get("/api").expect(200);
+      await request(app).get("/api").expect(200);
+      expect(Date.now() - started).toBeLessThan(1000);
+
+      const failures = errorSpy.mock.calls.filter(([msg]) =>
+        String(msg).includes("Rate limit check failed"),
+      );
+      expect(failures).toHaveLength(1); // throttled, not once per request
+    } finally {
+      await toolkit.close();
+      errorSpy.mockRestore();
+    }
   });
 });

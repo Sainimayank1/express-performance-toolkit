@@ -6,12 +6,10 @@ import { LoggerOptions, LogEntry } from "../types";
 import { MetricsStore } from "../store";
 import {
   DEFAULT_LOG_OPTIONS,
-  API_METRICS_PATH,
-  API_RESET_PATH,
-  DEFAULT_DASHBOARD_PATH,
   SENSITIVE_KEY_PATTERN,
   MAX_CAPTURED_BODY_BYTES,
 } from "../constants";
+import { matchesPath } from "./pathMatch";
 
 const REDACTED = "[REDACTED]";
 
@@ -111,6 +109,14 @@ class LogRotator {
     return stream;
   }
 
+  public close(): Promise<void> {
+    const stream = this.currentStream;
+    this.currentStream = null;
+    this.failed = true; // no reopening after close
+    if (!stream || stream.destroyed) return Promise.resolve();
+    return new Promise((resolve) => stream.end(() => resolve()));
+  }
+
   /** The stream to write to, or null once file logging has failed. */
   public getStream(): fs.WriteStream | null {
     if (this.failed) return null;
@@ -175,8 +181,11 @@ class LogRotator {
 export function createLoggerMiddleware(
   options: LoggerOptions = {},
   store: MetricsStore,
-  dashboardPath: string = DEFAULT_DASHBOARD_PATH,
-): (req: Request, res: Response, next: NextFunction) => void {
+  // Kept for API compatibility: dashboard requests never reach this middleware.
+  _dashboardPath?: string,
+): ((req: Request, res: Response, next: NextFunction) => void) & {
+  close: () => Promise<void>;
+} {
   const {
     slowRequestThreshold = DEFAULT_LOG_OPTIONS.slowRequestThreshold,
     console: logToConsole = DEFAULT_LOG_OPTIONS.console,
@@ -199,29 +208,15 @@ export function createLoggerMiddleware(
     }
   }
 
-  return (req: Request, res: Response, next: NextFunction): void => {
+  const middleware = (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): void => {
     const startTime = Date.now();
     const reqPath = req.originalUrl || req.url;
 
-    // Check exclusions
-    const isExcluded = exclude.some((pattern) => {
-      if (pattern instanceof RegExp) return pattern.test(reqPath);
-      if (typeof pattern === "string") {
-        return (
-          reqPath === pattern ||
-          reqPath.startsWith(pattern + "/") ||
-          reqPath.startsWith(pattern + "?")
-        );
-      }
-      return false;
-    });
-
-    if (
-      isExcluded ||
-      reqPath.includes(API_METRICS_PATH) ||
-      reqPath.includes(API_RESET_PATH) ||
-      reqPath.includes(dashboardPath)
-    ) {
+    if (matchesPath(reqPath, exclude)) {
       return next();
     }
 
@@ -236,59 +231,45 @@ export function createLoggerMiddleware(
     let bodyBytesSent = 0;
     const originalWrite = res.write;
     const originalEnd = res.end;
-    const responseBodyChunks: Buffer[] = [];
+    // The start of an error response body, used as the error message when
+    // nothing better is available. Capped so large error pages aren't buffered.
+    const errorBodyChunks: Buffer[] = [];
+    let errorBodyBytes = 0;
+
+    const track = (chunk: any, encoding: unknown): void => {
+      if (!chunk || typeof chunk === "function") return;
+      const enc = (
+        typeof encoding === "string" ? encoding : "utf8"
+      ) as BufferEncoding;
+      bodyBytesSent += Buffer.isBuffer(chunk)
+        ? chunk.length
+        : Buffer.byteLength(chunk, enc);
+
+      // This wrapper sits outside compression, so an encoded body arrives
+      // here compressed; it would log as binary noise, so it's skipped.
+      // shortcut: large compressed error pages log without a message; capture
+      // inside the compression layer if that becomes a problem.
+      const room = MAX_CAPTURED_BODY_BYTES - errorBodyBytes;
+      if (
+        res.statusCode >= 400 &&
+        room > 0 &&
+        !res.getHeader("Content-Encoding")
+      ) {
+        const buf = (
+          Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, enc)
+        ).subarray(0, room);
+        errorBodyChunks.push(buf);
+        errorBodyBytes += buf.length;
+      }
+    };
 
     res.write = function (...args: any[]) {
-      const [chunk, encoding] = args;
-      if (chunk) {
-        bodyBytesSent += Buffer.isBuffer(chunk)
-          ? chunk.length
-          : Buffer.byteLength(
-              chunk,
-              (typeof encoding === "string"
-                ? encoding
-                : "utf8") as BufferEncoding,
-            );
-        if (res.statusCode >= 400) {
-          responseBodyChunks.push(
-            Buffer.isBuffer(chunk)
-              ? chunk
-              : Buffer.from(
-                  chunk,
-                  (typeof encoding === "string"
-                    ? encoding
-                    : "utf8") as BufferEncoding,
-                ),
-          );
-        }
-      }
+      track(args[0], args[1]);
       return originalWrite.apply(res, args as any);
     };
 
     res.end = function (...args: any[]): Response {
-      const [chunk, encoding] = args;
-      if (chunk && typeof chunk !== "function") {
-        bodyBytesSent += Buffer.isBuffer(chunk)
-          ? chunk.length
-          : Buffer.byteLength(
-              chunk,
-              (typeof encoding === "string"
-                ? encoding
-                : "utf8") as BufferEncoding,
-            );
-        if (res.statusCode >= 400) {
-          responseBodyChunks.push(
-            Buffer.isBuffer(chunk)
-              ? chunk
-              : Buffer.from(
-                  chunk,
-                  (typeof encoding === "string"
-                    ? encoding
-                    : "utf8") as BufferEncoding,
-                ),
-          );
-        }
-      }
+      track(args[0], args[1]);
       return originalEnd.apply(res, args as any);
     };
 
@@ -306,25 +287,19 @@ export function createLoggerMiddleware(
       };
     }
 
-    // Wrap next to intercept error
-    const originalNext = next;
-    next = (err?: any) => {
-      if (err) {
-        if (!req.ept) (req as any).ept = {};
-        req.ept!.error =
-          err instanceof Error
-            ? { message: err.message, name: err.name, stack: err.stack }
-            : err;
-      }
-      originalNext(err);
-    };
-
     onFinished(res, (_err, finishedRes) => {
       const responseTime = Date.now() - startTime;
       const isSlow = responseTime >= slowRequestThreshold;
 
-      // Extract route pattern if available (e.g. /users/:id)
-      const routePattern = (req as any).route?.path;
+      // Route pattern (e.g. /users/:id), prefixed with the router's mount path
+      // so /users/:id and /posts/:id don't both collapse into "/:id".
+      let routePattern: string | undefined;
+      if (req.route) {
+        routePattern = `${req.baseUrl || ""}${String(req.route.path)}`;
+        if (routePattern.length > 1 && routePattern.endsWith("/")) {
+          routePattern = routePattern.slice(0, -1);
+        }
+      }
 
       // Prefer socket-level bytes (includes headers + compressed body).
       // Fall back to body-level counting if socket tracking is unavailable.
@@ -335,51 +310,26 @@ export function createLoggerMiddleware(
       // Request bodies are opt-in: they often hold passwords, tokens and PII.
       const body = captureBody ? captureRequestBody(req.body) : undefined;
 
-      // Extract error
+      // Error: an explicitly attached one first, else the error response body.
+      const attachedError =
+        _err ||
+        req.ept?.error ||
+        (req as any).error ||
+        (res as any).error ||
+        res.locals?.error;
       let error: any = undefined;
-      if (_err) {
+      if (attachedError) {
         error =
-          _err instanceof Error
-            ? { message: _err.message, name: _err.name, stack: _err.stack }
-            : _err;
-      } else if (req.ept?.error) {
-        error = req.ept.error;
-      } else if ((req as any).error) {
-        const reqErr = (req as any).error;
-        error =
-          reqErr instanceof Error
+          attachedError instanceof Error
             ? {
-                message: reqErr.message,
-                name: reqErr.name,
-                stack: reqErr.stack,
+                message: attachedError.message,
+                name: attachedError.name,
+                stack: attachedError.stack,
               }
-            : reqErr;
-      } else if ((res as any).error) {
-        const resErr = (res as any).error;
-        error =
-          resErr instanceof Error
-            ? {
-                message: resErr.message,
-                name: resErr.name,
-                stack: resErr.stack,
-              }
-            : resErr;
-      } else if (res.locals?.error) {
-        const localsErr = res.locals.error;
-        error =
-          localsErr instanceof Error
-            ? {
-                message: localsErr.message,
-                name: localsErr.name,
-                stack: localsErr.stack,
-              }
-            : localsErr;
-      } else if (
-        finishedRes.statusCode >= 400 &&
-        responseBodyChunks.length > 0
-      ) {
+            : attachedError;
+      } else if (finishedRes.statusCode >= 400 && errorBodyChunks.length > 0) {
         try {
-          const bodyBuffer = Buffer.concat(responseBodyChunks);
+          const bodyBuffer = Buffer.concat(errorBodyChunks);
           const bodyStr = bodyBuffer.toString("utf8");
           try {
             const parsed = JSON.parse(bodyStr);
@@ -419,12 +369,8 @@ export function createLoggerMiddleware(
         error,
       };
 
-      // Record in store
+      // Record in store (recordLog also counts slow requests)
       store.recordLog(entry);
-
-      if (isSlow) {
-        store.recordSlowRequest();
-      }
 
       // Console output
       if (logToConsole) {
@@ -445,4 +391,9 @@ export function createLoggerMiddleware(
 
     next();
   };
+
+  return Object.assign(middleware, {
+    /** Flush and close the log file (used by toolkit.close()). */
+    close: (): Promise<void> => rotator?.close() ?? Promise.resolve(),
+  });
 }
