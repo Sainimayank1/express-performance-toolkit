@@ -257,7 +257,7 @@ CI also runs the tests against Express 5 and lints the dashboard (`npm run lint 
 
 ## License
 
-[GNU](LICENSE)
+[GPL-3.0](LICENSE)
 
 [github-actions-ci-image]: https://img.shields.io/github/actions/workflow/status/Sainimayank1/express-performance-toolkit/ci.yml?branch=main&label=ci
 [github-actions-ci-url]: https://github.com/Sainimayank1/express-performance-toolkit/actions/workflows/ci.yml

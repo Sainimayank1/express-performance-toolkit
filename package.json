@@ -61,7 +61,7 @@
   "contributors": [
     "Mayank Saini <mayanksaini4455@gmail.com>"
   ],
-  "license": "MIT",
+  "license": "GPL-3.0-only",
   "dependencies": {
     "compression": "^1.8.2",
     "ioredis": "^5.10.1",

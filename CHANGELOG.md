@@ -13,6 +13,7 @@ All notable changes to this project will be documented in this file.
 - **Health checks run first.** `/health` is answered before rate limiting, logging and caching, so probes are never throttled, never served from cache, and no longer appear in request metrics.
 - **Route keys include the router's mount path.** Routes on `app.use("/users", router)` are tracked as `GET /users/:id` instead of `GET /:id`. Query strings are no longer part of route keys, and unmatched `404`s share one `[unmatched]` entry. Dashboards or alerts keyed on old route names need updating.
 - **Responses are no longer cached when unsafe to share:** requests with an `Authorization` header, and responses that set cookies or send `Cache-Control: private`, `no-store` or `no-cache`.
+- **License: GPL-3.0-only.** `package.json` previously declared MIT while the `LICENSE` file was GPL-3.0; both now say GPL-3.0. Software you distribute that includes this package must comply with the GPL.
 - **Node.js 20 or newer** is required (`engines`). Node 18 is end-of-life and is not tested.
 - **`exclude` patterns match whole path segments everywhere.** `"/api"` matches `/api` and `/api/...` but no longer `/apiv2` in the rate limiter, and the logger no longer skips app routes that merely contain `/ept` or `/api/metrics`.
 
