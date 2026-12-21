@@ -391,3 +391,129 @@ describe("Dashboard routes", () => {
     fs.rmSync(dir, { recursive: true, force: true });
   });
 });
+
+describe("Dashboard controls and settings", () => {
+  let warn: jest.SpyInstance;
+  beforeEach(() => {
+    warn = jest.spyOn(console, "warn").mockImplementation(() => {});
+  });
+  afterEach(() => warn.mockRestore());
+
+  it("clears the cache from the dashboard API", async () => {
+    const toolkit = performanceToolkit({
+      cache: {},
+      dashboard: { auth: null },
+      logging: false,
+    });
+    const app = express();
+    app.use(toolkit.middleware);
+    app.get("/c", (_req, res) => {
+      res.send("c");
+    });
+
+    await request(app).get("/c");
+    await new Promise((r) => setImmediate(r));
+    expect(toolkit.store.getMetrics().cacheSize).toBe(1);
+
+    await request(app).post("/ept/api/cache/clear").expect(200);
+    expect(toolkit.store.getMetrics().cacheSize).toBe(0);
+    const res = await request(app).get("/c");
+    expect(res.headers["x-cache"]).toBe("MISS");
+    await toolkit.close();
+  });
+
+  it("answers 409 when the cache is off, and 401 without a session", async () => {
+    const off = performanceToolkit({ dashboard: { auth: null } });
+    const offApp = express();
+    offApp.use(off.middleware);
+    await request(offApp).post("/ept/api/cache/clear").expect(409);
+    await off.close();
+
+    const locked = performanceToolkit({
+      cache: {},
+      dashboard: { auth: { username: "u", password: "p" } },
+    });
+    const lockedApp = express();
+    lockedApp.use(locked.middleware);
+    await request(lockedApp).post("/ept/api/cache/clear").expect(401);
+    await locked.close();
+  });
+
+  it("reports effective settings without secrets", async () => {
+    const toolkit = performanceToolkit({
+      cache: {
+        ttl: 5000,
+        redis: {
+          host: "127.0.0.1",
+          port: 63790,
+          password: "s3cret",
+          disconnectTimeout: 10,
+        },
+      },
+      rateLimit: { max: 50 },
+      health: { path: "/ready", checks: { db: () => true } },
+      dashboard: false,
+      logging: { console: false, slowRequestThreshold: 300 },
+    });
+    const errorSpy = jest.spyOn(console, "error").mockImplementation(() => {});
+    const { settings } = toolkit.store.getMetrics();
+    expect(settings).toEqual({
+      maxLogs: 1000,
+      history: { intervalMs: 30000, maxPoints: 60 },
+      slowRequestThreshold: 300,
+      rateLimit: { max: 50, windowMs: 60000 },
+      cache: { ttl: 5000, maxSize: 100, store: "redis" },
+      compression: { threshold: 1024 },
+      health: { path: "/ready", checks: ["db"] },
+    });
+    expect(JSON.stringify(settings)).not.toContain("s3cret");
+    await toolkit.close();
+    errorSpy.mockRestore();
+  });
+
+  it("records the latest health check result", async () => {
+    const toolkit = performanceToolkit({
+      health: { checks: { db: () => false } },
+      dashboard: false,
+      logging: false,
+    });
+    const app = express();
+    app.use(toolkit.middleware);
+    expect(toolkit.store.getMetrics().lastHealthCheck).toBeUndefined();
+    await request(app).get("/health").expect(503);
+    expect(toolkit.store.getMetrics().lastHealthCheck).toMatchObject({
+      status: "error",
+      statusCode: 503,
+      checks: { db: "failed" },
+    });
+    await toolkit.close();
+  });
+});
+
+describe("Route grouping for requests that skip routing", () => {
+  it("files cache hits and rate-limited requests under the route pattern", async () => {
+    const toolkit = performanceToolkit({
+      cache: {},
+      rateLimit: { max: 2, windowMs: 60000 },
+      dashboard: false,
+      logging: { console: false },
+    });
+    const app = express();
+    app.use(toolkit.middleware);
+    app.get("/items/:id", (req, res) => {
+      res.json({ id: req.params.id });
+    });
+
+    await request(app).get("/items/7").expect(200); // miss, reaches the route
+    await request(app).get("/items/7").expect(200); // cache hit
+    await request(app).get("/items/7").expect(429); // blocked
+
+    const { routes } = toolkit.store.getMetrics();
+    expect(Object.keys(routes)).toEqual(["GET /items/:id"]);
+    expect(routes["GET /items/:id"]).toMatchObject({
+      count: 2,
+      rateLimitHits: 1,
+    });
+    await toolkit.close();
+  });
+});

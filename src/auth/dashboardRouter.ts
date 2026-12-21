@@ -3,7 +3,7 @@ import * as crypto from "crypto";
 import * as path from "path";
 import * as fs from "fs";
 import { MetricsStore } from "../store";
-import { DashboardOptions } from "../types";
+import { CacheMiddleware, DashboardOptions } from "../types";
 import {
   DEFAULT_SESSION_TTL,
   DEFAULT_MAX_SESSIONS,
@@ -35,6 +35,8 @@ const safeEqual = (input: unknown, expected: Buffer): boolean =>
 export function createDashboardRouter(
   store: MetricsStore,
   options: DashboardOptions = {},
+  /** Toolkit parts the dashboard can act on (e.g. clearing the cache). */
+  controls: { cache?: CacheMiddleware | null } = {},
 ): Router {
   const router = Router();
   const exporter = new PrometheusExporter();
@@ -303,6 +305,26 @@ export function createDashboardRouter(
     store.reset();
     res.json({ success: true, message: "Metrics reset" });
   });
+
+  // Clear the response cache (Protected)
+  router.post(
+    "/api/cache/clear",
+    requireAuth,
+    async (_req: Request, res: Response) => {
+      if (!controls.cache) {
+        return res.status(409).json({ error: "Cache is not enabled." });
+      }
+      try {
+        await controls.cache.clear();
+        res.json({ success: true });
+      } catch (err) {
+        console.error(
+          `[Express Performance Toolkit] Cache clear failed: ${(err as Error).message}`,
+        );
+        res.status(500).json({ error: "Cache clear failed." });
+      }
+    },
+  );
 
   // Unknown API paths get a JSON 404 rather than the SPA's index.html.
   router.use("/api", (_req: Request, res: Response) => {

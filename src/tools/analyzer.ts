@@ -114,7 +114,7 @@ export function analyzeMetrics(metrics: Metrics): Insight[] {
           "A high block rate could mean legitimate users are being throttled, or that your API is being scraped/abused. Either way, it requires investigation.",
           "",
           "### Recommended Actions",
-          "1. **Check the Blocked Events tab** to see which IPs are being blocked.",
+          "1. **Check the blocked requests** on the dashboard's Traffic page to see which IPs are being blocked.",
           "2. **Review your rate limit config:** If `max` is too low for your use case, increase it.",
           "3. **IP whitelisting:** If internal services are hitting the endpoint, whitelist their IPs.",
           "4. **Consider per-user limits** instead of per-IP limits for authenticated APIs.",

@@ -86,6 +86,7 @@ export const DEFAULT_HEALTH_CHECK_TIMEOUT_MS = 1000;
 // Store
 export const MAX_BLOCKED_EVENTS = 100;
 export const MAX_COMPRESSED_EVENTS = 100;
+export const MAX_PATTERN_PATHS = 1000; // recent path -> route pattern lookups
 export const DEFAULT_MAX_LOGS = 1000;
 export const DEFAULT_HISTORY_INTERVAL = 30000; // 30 seconds
 export const DEFAULT_HISTORY_MAX_POINTS = 60; // 30 minutes

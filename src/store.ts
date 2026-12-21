@@ -6,6 +6,8 @@ import {
   CompressedEvent,
   HistoryPoint,
   FeatureFlags,
+  ToolkitSettings,
+  HealthCheckResult,
 } from "./types";
 import { monitorEventLoopDelay } from "perf_hooks";
 import { analyzeMetrics } from "./tools/analyzer";
@@ -16,6 +18,7 @@ import {
   DEFAULT_MAX_LOGS,
   MAX_BLOCKED_EVENTS,
   MAX_COMPRESSED_EVENTS,
+  MAX_PATTERN_PATHS,
   DEFAULT_HISTORY_MAX_POINTS,
   LAG_RESOLUTION_MS,
 } from "./constants";
@@ -70,6 +73,13 @@ export class MetricsStore extends EventEmitter {
   };
   /** Which features are on; set by performanceToolkit(). */
   public features?: FeatureFlags;
+  /** Effective feature settings; set by performanceToolkit(). */
+  public settings?: ToolkitSettings;
+  private lastHealthCheck?: HealthCheckResult;
+  // Not reset with the metrics, so ids stay unique for live log clients.
+  private nextLogId = 1;
+  // "GET /users/7" -> "/users/:id", most recent last; survives reset()
+  private patternByPath = new Map<string, string>();
   private cpuInterval: NodeJS.Timeout | null = null;
   private stats: {
     totalRequests: number;
@@ -223,6 +233,7 @@ export class MetricsStore extends EventEmitter {
 
   /** Add a request log entry to the circular buffer (O(1)). */
   recordLog(log: LogEntry): void {
+    log.id = this.nextLogId++;
     this.logs[this.logHead] = log;
     this.logHead = (this.logHead + 1) % this.maxLogs;
     if (this.logCount < this.maxLogs) this.logCount++;
@@ -238,9 +249,13 @@ export class MetricsStore extends EventEmitter {
     // Track per-route stats under the route pattern (/users/:id). Without one,
     // use the path minus its query string; unmatched 404s share one bucket so
     // scanners can't fill the route table.
+    const bare = log.path.split("?")[0];
+    const pathKey = `${log.method} ${bare}`;
+    if (log.routePattern) this.rememberPattern(pathKey, log.routePattern);
     const routeKey = `${log.method} ${
       log.routePattern ||
-      (log.statusCode === 404 ? "[unmatched]" : log.path.split("?")[0])
+      this.patternByPath.get(pathKey) ||
+      (log.statusCode === 404 ? "[unmatched]" : bare)
     }`;
 
     if (!this.stats.routes[routeKey]) {
@@ -303,6 +318,18 @@ export class MetricsStore extends EventEmitter {
     }
   }
 
+  /**
+   * Cache hits and rate-limited requests skip routing, so they carry no route
+   * pattern. Remember the pattern each recent path matched to file them under it.
+   */
+  private rememberPattern(pathKey: string, pattern: string): void {
+    this.patternByPath.delete(pathKey); // re-insert as most recent
+    if (this.patternByPath.size >= MAX_PATTERN_PATHS) {
+      this.patternByPath.delete(this.patternByPath.keys().next().value!);
+    }
+    this.patternByPath.set(pathKey, pattern);
+  }
+
   recordSlowRequest(): void {
     this.stats.slowRequests++;
   }
@@ -327,7 +354,9 @@ export class MetricsStore extends EventEmitter {
 
     // Blocked requests never reach routing, so only a route already seen under
     // the same key gets the hit; creating one here made empty phantom routes.
-    const route = this.stats.routes[routeKey];
+    const pattern = this.patternByPath.get(routeKey);
+    const route =
+      this.stats.routes[pattern ? `${method} ${pattern}` : routeKey];
     if (route) route.rateLimitHits++;
   }
 
@@ -369,6 +398,10 @@ export class MetricsStore extends EventEmitter {
 
   setCacheSize(size: number): void {
     this.stats.cacheSize = size;
+  }
+
+  recordHealthCheck(result: HealthCheckResult): void {
+    this.lastHealthCheck = result;
   }
 
   /** Capture a point-in-time snapshot of metrics for history charts. */
@@ -458,6 +491,7 @@ export class MetricsStore extends EventEmitter {
 
     const metrics: Metrics = {
       uptime: Date.now() - this.stats.startTime,
+      startTime: this.stats.startTime,
       totalRequests: this.stats.totalRequests,
       avgResponseTime,
       slowRequests: this.stats.slowRequests,
@@ -530,6 +564,8 @@ export class MetricsStore extends EventEmitter {
             : 0,
       },
       ...(this.features && { features: { ...this.features } }),
+      ...(this.settings && { settings: this.settings }),
+      ...(this.lastHealthCheck && { lastHealthCheck: this.lastHealthCheck }),
       statusCodes: { ...this.stats.statusCodes },
       routes: { ...this.stats.routes },
       recentLogs: this.getOrderedSlice<LogEntry>(

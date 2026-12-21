@@ -317,3 +317,27 @@ describe("MetricsStore error, latency, compression and CPU metrics", () => {
     expect(store.getMetrics().features).toBeUndefined();
   });
 });
+
+describe("MetricsStore log ids", () => {
+  it("gives every log a unique id that keeps counting across resets", () => {
+    const store = new MetricsStore();
+    const log = () =>
+      store.recordLog({
+        method: "GET",
+        path: "/a",
+        statusCode: 200,
+        responseTime: 1,
+        timestamp: 1000, // same millisecond on purpose
+        bytesSent: 0,
+        slow: false,
+        cached: false,
+      });
+    log();
+    log();
+    store.reset();
+    log();
+    expect(store.getMetrics().recentLogs.map((l) => l.id)).toEqual([3]);
+    expect(store.getMetrics().startTime).toBeLessThanOrEqual(Date.now());
+    store.close();
+  });
+});

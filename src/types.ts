@@ -294,6 +294,8 @@ export interface HistoryOptions {
 // ─── Data Types ──────────────────────────────────────────────────────
 
 export interface LogEntry {
+  /** Sequence number, unique per toolkit instance (set by MetricsStore) */
+  id?: number;
   method: string;
   path: string;
   routePattern?: string;
@@ -364,6 +366,8 @@ export interface HistoryPoint {
 
 export interface Metrics {
   uptime: number;
+  /** When the metrics window started (server clock, ms since epoch); moves on reset */
+  startTime?: number;
   totalRequests: number;
   avgResponseTime: number;
   slowRequests: number;
@@ -437,6 +441,27 @@ export interface Metrics {
   };
   /** Which toolkit features are switched on */
   features?: FeatureFlags;
+  /** Effective settings of the enabled features (no secrets) */
+  settings?: ToolkitSettings;
+  /** Result of the most recent request to the health endpoint */
+  lastHealthCheck?: HealthCheckResult;
+}
+
+export interface ToolkitSettings {
+  maxLogs: number;
+  history: { intervalMs: number; maxPoints: number };
+  slowRequestThreshold?: number;
+  rateLimit?: { max: number; windowMs: number };
+  cache?: { ttl: number; maxSize: number; store: "memory" | "redis" };
+  compression?: { threshold: number };
+  health?: { path: string; checks: string[] };
+}
+
+export interface HealthCheckResult {
+  status: "ok" | "error";
+  statusCode: number;
+  checks: Record<string, "ok" | "failed">;
+  timestamp: number;
 }
 
 export interface FeatureFlags {

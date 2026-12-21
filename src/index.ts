@@ -24,12 +24,17 @@ import {
   HealthCheckOptions,
   HealthCheck,
   HistoryOptions,
+  FeatureFlags,
+  ToolkitSettings,
 } from "./types";
 import {
   DEFAULT_DASHBOARD_PATH,
   DEFAULT_TRACING_OPTIONS,
   DEFAULT_HEALTH_CHECK_OPTIONS,
   DEFAULT_HEALTH_CHECK_TIMEOUT_MS,
+  DEFAULT_LOG_OPTIONS,
+  DEFAULT_RATE_LIMIT_OPTIONS,
+  DEFAULT_CACHE_OPTIONS,
   DEFAULT_HISTORY_INTERVAL,
   DEFAULT_HISTORY_MAX_POINTS,
   REQUEST_ID_PATTERN,
@@ -202,9 +207,17 @@ function setupHealthCheck(
     const results = Object.fromEntries(await Promise.all(checks.map(runCheck)));
     const healthy = Object.values(results).every((r) => r === "ok");
 
+    const statusCode = healthy ? 200 : 503;
+    store.recordHealthCheck({
+      status: healthy ? "ok" : "error",
+      statusCode,
+      checks: results,
+      timestamp: Date.now(),
+    });
+
     const mem = process.memoryUsage();
     const metrics = store.getMetrics();
-    res.status(healthy ? 200 : 503).json({
+    res.status(statusCode).json({
       status: healthy ? "ok" : "error",
       uptime: Math.floor(process.uptime()),
       timestamp: new Date().toISOString(),
@@ -265,6 +278,57 @@ function setupHistory(
     return async () => clearInterval(interval);
   }
   return null;
+}
+
+/** The effective settings of enabled features, for the dashboard. No secrets. */
+function describeSettings(
+  options: ToolkitOptions,
+  features: FeatureFlags,
+): ToolkitSettings {
+  const obj = <T>(value: boolean | T | undefined): Partial<T> =>
+    value && typeof value === "object" ? value : {};
+  const history = obj<HistoryOptions>(options.history);
+  const logging = obj<LoggerOptions>(options.logging);
+  const rateLimit = obj<RateLimitOptions>(options.rateLimit);
+  const cache = obj<CacheOptions>(options.cache);
+  const compression = obj<CompressionOptions>(options.compression);
+  const health = obj<HealthCheckOptions>(options.health);
+
+  // Defaults mirror the ones each middleware applies.
+  return {
+    maxLogs: options.maxLogs || 1000,
+    history: {
+      intervalMs: history.intervalMs || DEFAULT_HISTORY_INTERVAL,
+      maxPoints: history.maxPoints || DEFAULT_HISTORY_MAX_POINTS,
+    },
+    ...(features.logging && {
+      slowRequestThreshold:
+        logging.slowRequestThreshold ??
+        DEFAULT_LOG_OPTIONS.slowRequestThreshold,
+    }),
+    ...(features.rateLimit && {
+      rateLimit: {
+        max: rateLimit.max || DEFAULT_RATE_LIMIT_OPTIONS.max,
+        windowMs: rateLimit.windowMs || DEFAULT_RATE_LIMIT_OPTIONS.windowMs,
+      },
+    }),
+    ...(features.cache && {
+      cache: {
+        ttl: cache.ttl ?? DEFAULT_CACHE_OPTIONS.ttl,
+        maxSize: cache.maxSize ?? DEFAULT_CACHE_OPTIONS.maxSize,
+        store: cache.redis ? "redis" : "memory",
+      },
+    }),
+    ...(features.compression && {
+      compression: { threshold: compression.threshold ?? 1024 },
+    }),
+    ...(features.health && {
+      health: {
+        path: health.path || DEFAULT_HEALTH_CHECK_OPTIONS.path,
+        checks: Object.keys(health.checks || {}),
+      },
+    }),
+  };
 }
 
 /** Composition Helpers */
@@ -388,16 +452,18 @@ export function performanceToolkit(
     alerts: alerter !== null,
     history: closeHistory !== null,
   };
+  store.settings = describeSettings(options, store.features);
 
   const mainRouter = Router();
 
   // Mount dashboard internally (built only when enabled, so a disabled
   // dashboard creates no session store or warnings)
   if (dashboardConfig.enabled !== false) {
-    const dashboardRouter = createDashboardRouter(store, {
-      ...dashboardConfig,
-      path: dashboardPath,
-    });
+    const dashboardRouter = createDashboardRouter(
+      store,
+      { ...dashboardConfig, path: dashboardPath },
+      { cache },
+    );
     // Plain compression for the UI bundle and API; no compression stats.
     if (compressionOn) {
       mainRouter.use(dashboardPath, compressionMiddleware(), dashboardRouter);
