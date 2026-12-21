@@ -49,6 +49,9 @@ All notable changes to this project will be documented in this file.
 ### ✨ Added
 
 - `toolkit.close()` stops background timers and closes Redis connections and the log file, for clean shutdowns and test teardown.
+- `health.checks`: named readiness checks (e.g. `{ db: () => pool.query("SELECT 1") }`) with a per-check `timeoutMs` (default 1000). Any failure answers `503` with `status: "error"`; the body lists only `ok`/`failed` per check, and the error is logged when a check starts failing.
+- New metrics (all optional on the `Metrics` type, always filled by the store): `totalErrors` and `errorRate` (status ≥ 400), `responseTimePercentiles` (p50/p95/p99 over the recent log buffer), cumulative `compression` totals with bytes saved, a `features` map of which features are on, and per-route `errorCount`.
+- `cpuUsage.user` / `cpuUsage.system` now report this process's CPU over the last second (% of one core); they were always `0`. `cpuUsage.percent` is unchanged (whole machine).
 
 ---
 

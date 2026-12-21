@@ -81,6 +81,7 @@ export const DEFAULT_HEALTH_CHECK_OPTIONS = {
   enabled: true,
   path: DEFAULT_HEALTH_PATH,
 };
+export const DEFAULT_HEALTH_CHECK_TIMEOUT_MS = 1000;
 
 // Store
 export const MAX_BLOCKED_EVENTS = 100;

@@ -241,3 +241,79 @@ describe("MetricsStore route keys, gauges and reset", () => {
     expect(store.getMetrics().eventLoopLag).toBeLessThan(8);
   });
 });
+
+describe("MetricsStore error, latency, compression and CPU metrics", () => {
+  let store: MetricsStore;
+  beforeEach(() => {
+    store = new MetricsStore();
+  });
+  afterEach(() => store.close());
+
+  const entry = (overrides: Partial<LogEntry> = {}): LogEntry => ({
+    method: "GET",
+    path: "/a",
+    statusCode: 200,
+    responseTime: 5,
+    timestamp: Date.now(),
+    bytesSent: 10,
+    slow: false,
+    cached: false,
+    ...overrides,
+  });
+
+  it("counts errors overall and per route", () => {
+    store.recordLog(entry({ statusCode: 200 }));
+    store.recordLog(entry({ statusCode: 500 }));
+    store.recordLog(entry({ statusCode: 200 }));
+    const metrics = store.getMetrics();
+    expect(metrics.totalErrors).toBe(1);
+    expect(metrics.errorRate).toBe(33.3);
+    expect(metrics.routes["GET /a"].errorCount).toBe(1);
+  });
+
+  it("computes nearest-rank response time percentiles", () => {
+    expect(store.getMetrics().responseTimePercentiles).toEqual({
+      p50: 0,
+      p95: 0,
+      p99: 0,
+      sampleSize: 0,
+    });
+    for (let ms = 100; ms >= 1; ms--) {
+      store.recordLog(entry({ responseTime: ms }));
+    }
+    expect(store.getMetrics().responseTimePercentiles).toEqual({
+      p50: 50,
+      p95: 95,
+      p99: 99,
+      sampleSize: 100,
+    });
+  });
+
+  it("totals compression beyond the 100-event list, and resets them", () => {
+    for (let i = 0; i < 150; i++)
+      store.recordCompression("/a", "GET", 1000, 250);
+    const { compression, compressedEvents } = store.getMetrics();
+    expect(compressedEvents).toHaveLength(100);
+    expect(compression).toEqual({
+      responses: 150,
+      originalBytes: 150_000,
+      compressedBytes: 37_500,
+      bytesSaved: 112_500,
+      ratio: 75,
+    });
+    store.reset();
+    expect(store.getMetrics().compression?.responses).toBe(0);
+  });
+
+  it("reports this process's CPU use", () => {
+    const end = Date.now() + 200;
+    while (Date.now() < end); // keep the CPU busy
+    (store as any).calculateCpuUsage();
+    const { cpuUsage } = store.getMetrics();
+    expect(cpuUsage.user + cpuUsage.system).toBeGreaterThan(20);
+  });
+
+  it("omits feature flags when used outside performanceToolkit()", () => {
+    expect(store.getMetrics().features).toBeUndefined();
+  });
+});

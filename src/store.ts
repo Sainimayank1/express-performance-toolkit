@@ -5,6 +5,7 @@ import {
   BlockedEvent,
   CompressedEvent,
   HistoryPoint,
+  FeatureFlags,
 } from "./types";
 import { monitorEventLoopDelay } from "perf_hooks";
 import { analyzeMetrics } from "./tools/analyzer";
@@ -60,6 +61,15 @@ export class MetricsStore extends EventEmitter {
   private currentLag: number = 0;
   private lastCpuUsage: { idle: number; total: number } | null = null;
   private currentCpuPercent: number = 0;
+  private lastProcessCpu = { usage: process.cpuUsage(), at: Date.now() };
+  private processCpu = { user: 0, system: 0 };
+  private compressionTotals = {
+    responses: 0,
+    originalBytes: 0,
+    compressedBytes: 0,
+  };
+  /** Which features are on; set by performanceToolkit(). */
+  public features?: FeatureFlags;
   private cpuInterval: NodeJS.Timeout | null = null;
   private stats: {
     totalRequests: number;
@@ -181,6 +191,20 @@ export class MetricsStore extends EventEmitter {
     }
 
     this.lastCpuUsage = { idle: totalIdle, total: totalTick };
+
+    // This process's CPU over the same window, as % of one core.
+    const now = Date.now();
+    const usage = process.cpuUsage();
+    const elapsedMs = now - this.lastProcessCpu.at;
+    if (elapsedMs > 0) {
+      const pct = (micros: number) =>
+        Math.max(0, Math.round((micros / 1000 / elapsedMs) * 1000) / 10);
+      this.processCpu = {
+        user: pct(usage.user - this.lastProcessCpu.usage.user),
+        system: pct(usage.system - this.lastProcessCpu.usage.system),
+      };
+    }
+    this.lastProcessCpu = { usage, at: now };
   }
 
   /**
@@ -253,6 +277,7 @@ export class MetricsStore extends EventEmitter {
       avgTime: 0,
       totalBytes: 0,
       avgSize: 0,
+      errorCount: 0,
     };
   }
 
@@ -271,6 +296,10 @@ export class MetricsStore extends EventEmitter {
     if (log.highQueries) {
       this.stats.highQueryRequests++;
       route.highQueryCount++;
+    }
+
+    if (log.statusCode >= 400) {
+      route.errorCount = (route.errorCount || 0) + 1;
     }
   }
 
@@ -324,6 +353,10 @@ export class MetricsStore extends EventEmitter {
     };
     this.compressedHead = (this.compressedHead + 1) % MAX_COMPRESSED_EVENTS;
     if (this.compressedCount < MAX_COMPRESSED_EVENTS) this.compressedCount++;
+
+    this.compressionTotals.responses++;
+    this.compressionTotals.originalBytes += originalSize;
+    this.compressionTotals.compressedBytes += compressedSize;
   }
 
   recordCacheHit(): void {
@@ -403,6 +436,16 @@ export class MetricsStore extends EventEmitter {
     return parts.join(" ");
   }
 
+  /** Nearest-rank percentiles of response time over the recent log buffer. */
+  private responseTimePercentiles() {
+    const times: number[] = [];
+    for (const log of this.logs) if (log) times.push(log.responseTime);
+    times.sort((a, b) => a - b);
+    const at = (p: number) =>
+      times.length ? times[Math.ceil((p / 100) * times.length) - 1] : 0;
+    return { p50: at(50), p95: at(95), p99: at(99), sampleSize: times.length };
+  }
+
   /** Get all metrics data for the dashboard. */
   getMetrics(): Metrics {
     const avgResponseTime =
@@ -457,10 +500,36 @@ export class MetricsStore extends EventEmitter {
         uptimeFormatted: this.formatUptime(Date.now() - this.stats.startTime),
       },
       cpuUsage: {
-        user: 0,
-        system: 0,
+        user: this.processCpu.user,
+        system: this.processCpu.system,
         percent: this.currentCpuPercent,
       },
+      totalErrors: this.stats.totalErrors,
+      errorRate:
+        this.stats.totalRequests > 0
+          ? Math.round(
+              (this.stats.totalErrors / this.stats.totalRequests) * 1000,
+            ) / 10
+          : 0,
+      responseTimePercentiles: this.responseTimePercentiles(),
+      compression: {
+        ...this.compressionTotals,
+        bytesSaved: Math.max(
+          0,
+          this.compressionTotals.originalBytes -
+            this.compressionTotals.compressedBytes,
+        ),
+        ratio:
+          this.compressionTotals.originalBytes > 0
+            ? Math.round(
+                ((this.compressionTotals.originalBytes -
+                  this.compressionTotals.compressedBytes) /
+                  this.compressionTotals.originalBytes) *
+                  100,
+              )
+            : 0,
+      },
+      ...(this.features && { features: { ...this.features } }),
       statusCodes: { ...this.stats.statusCodes },
       routes: { ...this.stats.routes },
       recentLogs: this.getOrderedSlice<LogEntry>(
@@ -528,6 +597,11 @@ export class MetricsStore extends EventEmitter {
       timestamp: Date.now(),
     };
     this.stats.totalErrors = 0;
+    this.compressionTotals = {
+      responses: 0,
+      originalBytes: 0,
+      compressedBytes: 0,
+    };
     this.histogram.reset();
     this.currentLag = 0;
   }

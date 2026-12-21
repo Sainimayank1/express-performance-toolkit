@@ -135,7 +135,20 @@ export interface HealthCheckOptions {
    * and Kubernetes liveness/readiness probes without authentication.
    */
   path?: string;
+  /**
+   * Readiness checks run on every health request, e.g.
+   * `{ db: () => pool.query("SELECT 1") }`. A check fails if it throws,
+   * rejects, resolves `false` or exceeds `timeoutMs`; any failure makes the
+   * endpoint answer `503`. Only "ok"/"failed" is returned per check, since the
+   * endpoint is public; the error is logged when a check starts failing.
+   */
+  checks?: Record<string, HealthCheck>;
+  /** Per-check timeout in milliseconds (default: 1000) */
+  timeoutMs?: number;
 }
+
+/** A readiness check: fails by throwing, rejecting or returning `false`. */
+export type HealthCheck = () => unknown | Promise<unknown>;
 
 export interface TracingOptions {
   enabled?: boolean;
@@ -326,6 +339,8 @@ export interface RouteStats {
   avgTime: number;
   totalBytes: number;
   avgSize: number;
+  /** Responses with status >= 400 (always set by MetricsStore) */
+  errorCount?: number;
 }
 
 export interface Insight {
@@ -387,8 +402,11 @@ export interface Metrics {
     uptimeFormatted: string;
   };
   cpuUsage: {
+    /** This process's user CPU over the last second, as % of one core */
     user: number;
+    /** This process's system CPU over the last second, as % of one core */
     system: number;
+    /** Whole-machine CPU busy %, over the last second */
     percent: number;
   };
   loggingInfo?: {
@@ -396,6 +414,41 @@ export interface Metrics {
     fileEnabled: boolean;
     fileName?: string;
   };
+  /** Responses with status >= 400 since start or last reset */
+  totalErrors?: number;
+  /** totalErrors as a percentage of totalRequests (one decimal) */
+  errorRate?: number;
+  /** Response time percentiles (ms) over the recent log buffer */
+  responseTimePercentiles?: {
+    p50: number;
+    p95: number;
+    p99: number;
+    /** Number of logged requests the percentiles are based on */
+    sampleSize: number;
+  };
+  /** Totals for responses the compression middleware compressed */
+  compression?: {
+    responses: number;
+    originalBytes: number;
+    compressedBytes: number;
+    bytesSaved: number;
+    /** Percentage of bytes saved overall */
+    ratio: number;
+  };
+  /** Which toolkit features are switched on */
+  features?: FeatureFlags;
+}
+
+export interface FeatureFlags {
+  cache: boolean;
+  compression: boolean;
+  logging: boolean;
+  rateLimit: boolean;
+  queryHelper: boolean;
+  tracing: boolean;
+  health: boolean;
+  alerts: boolean;
+  history: boolean;
 }
 
 export interface CacheEntry {

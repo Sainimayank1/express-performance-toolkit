@@ -22,12 +22,14 @@ import {
   ToolkitInstance,
   AlertOptions,
   HealthCheckOptions,
+  HealthCheck,
   HistoryOptions,
 } from "./types";
 import {
   DEFAULT_DASHBOARD_PATH,
   DEFAULT_TRACING_OPTIONS,
   DEFAULT_HEALTH_CHECK_OPTIONS,
+  DEFAULT_HEALTH_CHECK_TIMEOUT_MS,
   DEFAULT_HISTORY_INTERVAL,
   DEFAULT_HISTORY_MAX_POINTS,
   REQUEST_ID_PATTERN,
@@ -105,20 +107,21 @@ function setupCompression(
 function setupQueryHelper(
   option: boolean | QueryHelperOptions | undefined,
   middlewares: any[],
-): void {
+): boolean {
   const config = normalizeOption<QueryHelperOptions>(option, {
     enabled: false,
   });
   if (config.enabled !== false) {
     middlewares.push(createQueryHelperMiddleware(config));
   }
+  return config.enabled !== false;
 }
 
 /** Tracing Setup */
 function setupTracing(
   option: boolean | TracingOptions | undefined,
   middlewares: ((req: Request, res: Response, next: NextFunction) => void)[],
-): void {
+): boolean {
   const config = normalizeOption<TracingOptions>(
     option,
     DEFAULT_TRACING_OPTIONS,
@@ -147,6 +150,7 @@ function setupTracing(
       next();
     });
   }
+  return config.enabled !== false;
 }
 
 /** Health Check Setup */
@@ -154,33 +158,73 @@ function setupHealthCheck(
   option: boolean | HealthCheckOptions | undefined,
   middlewares: any[],
   store: MetricsStore,
-) {
+): boolean {
   const config = normalizeOption<HealthCheckOptions>(option, {
     enabled: true,
   });
+  if (config.enabled === false) return false;
 
-  if (config.enabled !== false) {
-    const healthPath = config.path || DEFAULT_HEALTH_CHECK_OPTIONS.path;
-    middlewares.push((req: Request, res: Response, next: NextFunction) => {
-      if (req.path !== healthPath) return next();
+  const healthPath = config.path || DEFAULT_HEALTH_CHECK_OPTIONS.path;
+  const checks = Object.entries(config.checks || {});
+  const timeoutMs = config.timeoutMs ?? DEFAULT_HEALTH_CHECK_TIMEOUT_MS;
+  const failing = new Set<string>();
 
-      const mem = process.memoryUsage();
-      const metrics = store.getMetrics();
-      res.json({
-        status: "ok",
-        uptime: Math.floor(process.uptime()),
-        timestamp: new Date().toISOString(),
-        memory: {
-          heapUsed: Math.round(mem.heapUsed / 1024 / 1024),
-          heapLimit: Math.round(metrics.memoryUsage.heapLimit / 1024 / 1024),
-          pressure: parseFloat(
-            (mem.heapUsed / metrics.memoryUsage.heapLimit).toFixed(2),
-          ),
-        },
-        eventLoopLag: metrics.eventLoopLag,
-      });
+  const runCheck = async ([name, check]: [string, HealthCheck]) => {
+    let timer: NodeJS.Timeout | undefined;
+    try {
+      const result = await Promise.race([
+        Promise.resolve().then(check),
+        new Promise((_, reject) => {
+          timer = setTimeout(
+            () => reject(new Error(`timed out after ${timeoutMs}ms`)),
+            timeoutMs,
+          );
+        }),
+      ]);
+      if (result === false) throw new Error("returned false");
+      failing.delete(name);
+      return [name, "ok"] as const;
+    } catch (err) {
+      // Log when a check starts failing, not on every probe.
+      if (!failing.has(name)) {
+        failing.add(name);
+        console.warn(
+          `[Express Performance Toolkit] Health check "${name}" failed: ${(err as Error)?.message ?? err}`,
+        );
+      }
+      return [name, "failed"] as const;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  const respond = async (res: Response) => {
+    const results = Object.fromEntries(await Promise.all(checks.map(runCheck)));
+    const healthy = Object.values(results).every((r) => r === "ok");
+
+    const mem = process.memoryUsage();
+    const metrics = store.getMetrics();
+    res.status(healthy ? 200 : 503).json({
+      status: healthy ? "ok" : "error",
+      uptime: Math.floor(process.uptime()),
+      timestamp: new Date().toISOString(),
+      memory: {
+        heapUsed: Math.round(mem.heapUsed / 1024 / 1024),
+        heapLimit: Math.round(metrics.memoryUsage.heapLimit / 1024 / 1024),
+        pressure: parseFloat(
+          (mem.heapUsed / metrics.memoryUsage.heapLimit).toFixed(2),
+        ),
+      },
+      eventLoopLag: metrics.eventLoopLag,
+      ...(checks.length > 0 && { checks: results }),
     });
-  }
+  };
+
+  middlewares.push((req: Request, res: Response, next: NextFunction) => {
+    if (req.path !== healthPath) return next();
+    respond(res).catch(next);
+  });
+  return true;
 }
 
 /** Alert Manager Setup */
@@ -309,8 +353,8 @@ export function performanceToolkit(
   //  - health answers before rate limiting, logging and caching;
   //  - the logger wraps compression, so it counts compressed bytes;
   //  - compression wraps the cache, so cache hits are compressed too.
-  setupTracing(options.tracing, middlewares);
-  setupHealthCheck(options.health, middlewares, store);
+  const tracingOn = setupTracing(options.tracing, middlewares);
+  const healthOn = setupHealthCheck(options.health, middlewares, store);
   const closeRateLimiter = setupRateLimiter(
     options.rateLimit,
     store,
@@ -329,9 +373,21 @@ export function performanceToolkit(
     store,
   );
   const cache = setupCache(options.cache, store, middlewares, dashboardPath);
-  setupQueryHelper(options.queryHelper, middlewares);
+  const queryHelperOn = setupQueryHelper(options.queryHelper, middlewares);
   const alerter = setupAlertManager(options.alerts, store);
   const closeHistory = setupHistory(options.history, store);
+
+  store.features = {
+    cache: cache !== null,
+    compression: compressionOn,
+    logging: closeLogger !== null,
+    rateLimit: closeRateLimiter !== null,
+    queryHelper: queryHelperOn,
+    tracing: tracingOn,
+    health: healthOn,
+    alerts: alerter !== null,
+    history: closeHistory !== null,
+  };
 
   const mainRouter = Router();
 
