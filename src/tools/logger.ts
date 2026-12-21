@@ -9,7 +9,58 @@ import {
   API_METRICS_PATH,
   API_RESET_PATH,
   DEFAULT_DASHBOARD_PATH,
+  SENSITIVE_KEY_PATTERN,
+  MAX_CAPTURED_BODY_BYTES,
 } from "../constants";
+
+const REDACTED = "[REDACTED]";
+
+/** Copy a parsed body, masking values whose key looks sensitive. */
+function redactValue(value: unknown, depth = 0): unknown {
+  if (value === null || typeof value !== "object") return value;
+  if (Buffer.isBuffer(value)) return `[binary body: ${value.length} bytes]`;
+  if (depth >= 8) return "[nested too deep]";
+  if (Array.isArray(value)) return value.map((v) => redactValue(v, depth + 1));
+  const out: Record<string, unknown> = {};
+  for (const [key, v] of Object.entries(value)) {
+    out[key] = SENSITIVE_KEY_PATTERN.test(key)
+      ? REDACTED
+      : redactValue(v, depth + 1);
+  }
+  return out;
+}
+
+/** Redacted, size-capped copy of req.body for a log entry (undefined if empty). */
+function captureRequestBody(body: unknown): unknown {
+  if (body === undefined || body === null || body === "") return undefined;
+  if (
+    typeof body === "object" &&
+    !Buffer.isBuffer(body) &&
+    Object.keys(body).length === 0
+  ) {
+    return undefined;
+  }
+  const redacted = redactValue(body);
+  const size = Buffer.byteLength(JSON.stringify(redacted) ?? "");
+  return size > MAX_CAPTURED_BODY_BYTES
+    ? `[body omitted: ${size} bytes exceeds the ${MAX_CAPTURED_BODY_BYTES} byte limit]`
+    : redacted;
+}
+
+/** Mask values of sensitive query parameters, e.g. ?token=abc → ?token=REDACTED. */
+function redactQuery(url: string): string {
+  const q = url.indexOf("?");
+  if (q === -1) return url;
+  const params = new URLSearchParams(url.slice(q + 1));
+  let changed = false;
+  for (const key of new Set(params.keys())) {
+    if (SENSITIVE_KEY_PATTERN.test(key)) {
+      params.set(key, "REDACTED");
+      changed = true;
+    }
+  }
+  return changed ? `${url.slice(0, q)}?${params.toString()}` : url;
+}
 
 /**
  * Helper class for managing log file rotation and cleanup.
@@ -21,6 +72,7 @@ class LogRotator {
   private logDir: string;
   private rotation: boolean;
   private maxDays: number;
+  private failed = false;
 
   constructor(filePath: string, rotation: boolean, maxDays: number) {
     this.basePath = path.resolve(process.cwd(), filePath);
@@ -46,12 +98,26 @@ class LogRotator {
     return path.join(this.logDir, `${base}-${dateStr}${ext}`);
   }
 
-  public getStream(): fs.WriteStream {
+  private open(filePath: string): fs.WriteStream {
+    const stream = fs.createWriteStream(filePath, { flags: "a" });
+    // Without an error listener, EACCES/ENOSPC/EISDIR would crash the host app.
+    stream.on("error", (err) => {
+      if (this.failed) return;
+      this.failed = true;
+      console.error(
+        `[Express Performance Toolkit] File logging stopped, cannot write ${filePath}: ${err.message}`,
+      );
+    });
+    return stream;
+  }
+
+  /** The stream to write to, or null once file logging has failed. */
+  public getStream(): fs.WriteStream | null {
+    if (this.failed) return null;
+
     if (!this.rotation) {
       if (!this.currentStream) {
-        this.currentStream = fs.createWriteStream(this.basePath, {
-          flags: "a",
-        });
+        this.currentStream = this.open(this.basePath);
       }
       return this.currentStream;
     }
@@ -63,7 +129,7 @@ class LogRotator {
       }
       this.currentDateStr = todayStr;
       const newPath = this.getRotatedPath(todayStr);
-      this.currentStream = fs.createWriteStream(newPath, { flags: "a" });
+      this.currentStream = this.open(newPath);
 
       // Run cleanup asynchronously in the background
       this.cleanupOldLogs();
@@ -119,6 +185,7 @@ export function createLoggerMiddleware(
     maxDays = DEFAULT_LOG_OPTIONS.maxDays,
     exclude = DEFAULT_LOG_OPTIONS.exclude,
     formatter = DEFAULT_LOG_OPTIONS.formatter,
+    captureBody = DEFAULT_LOG_OPTIONS.captureBody,
   } = options;
 
   let rotator: LogRotator | null = null;
@@ -265,15 +332,8 @@ export function createLoggerMiddleware(
       const socketDelta = socketBytesEnd - socketBytesStart;
       const bytesSent = socketDelta > 0 ? socketDelta : bodyBytesSent;
 
-      // Extract request body
-      let body: any = undefined;
-      if (req.body) {
-        try {
-          body = JSON.parse(JSON.stringify(req.body));
-        } catch {
-          body = req.body;
-        }
-      }
+      // Request bodies are opt-in: they often hold passwords, tokens and PII.
+      const body = captureBody ? captureRequestBody(req.body) : undefined;
 
       // Extract error
       let error: any = undefined;
@@ -339,7 +399,7 @@ export function createLoggerMiddleware(
 
       const entry: LogEntry = {
         method: req.method,
-        path: reqPath,
+        path: redactQuery(reqPath),
         routePattern,
         statusCode: finishedRes.statusCode,
         responseTime,
@@ -379,7 +439,7 @@ export function createLoggerMiddleware(
       // File output
       if (rotator) {
         const logLine = JSON.stringify(entry) + "\n";
-        rotator.getStream().write(logLine);
+        rotator.getStream()?.write(logLine);
       }
     });
 

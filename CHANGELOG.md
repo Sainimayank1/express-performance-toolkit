@@ -2,6 +2,33 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased] — 4.0.0
+
+### ⚠️ Breaking Changes
+
+- **No built-in dashboard credentials.** The `admin` / `ept-toolkit` default is gone. If `dashboard.auth` is not set, the dashboard and its API respond `403` with setup instructions, and a warning is logged at startup. Set `dashboard.auth = { username, password }`, or pass `auth: null` to disable authentication explicitly (a warning is logged).
+- **Request body capture is opt-in.** Bodies are no longer stored unless `logging.captureBody: true`. When enabled, values of sensitive keys (password, token, secret, api key, cookie, session, card...) are replaced with `[REDACTED]`, and bodies over 4 KB are replaced by a size note.
+- **Session cookie is `SameSite=Strict`** (was `Lax`), and is marked `Secure` on HTTPS requests.
+
+### 🔒 Security
+
+- Login compares credentials in constant time and locks an IP out for 15 minutes after 5 failed attempts (`429` with `Retry-After`).
+- New `dashboard.exporter.token`: Prometheus scrapers authenticate with `Authorization: Bearer <token>`. A startup warning is logged when the metrics endpoint is public.
+- The live log stream (`/api/logs/stream`) closes when the session is logged out or expires.
+- Sensitive query-string values are masked in logged paths (`?token=REDACTED`).
+- Incoming request IDs are reused only if they are a plain token of up to 128 characters; otherwise a new `req_<uuid>` ID is generated.
+- Alert webhook failures log only the URL origin, never the secret path.
+
+### 🐛 Fixes
+
+- An `alerts` config without valid `rules` (or `alerts: true`) no longer crashes the process from inside the alert timer; invalid rules and empty webhook entries (e.g. an unset env var) are skipped with a warning.
+- A log file that cannot be written (permissions, full disk, path is a directory) no longer crashes the app; file logging stops with one error message.
+- `tracing.headerName` now matches incoming headers case-insensitively.
+- The session cookie parser no longer accepts cookies whose name merely ends in `ept-auth`.
+- A disabled dashboard no longer creates a session store.
+
+---
+
 ## [3.1.0] — 2026-06-05
 
 ### ✨ New Features

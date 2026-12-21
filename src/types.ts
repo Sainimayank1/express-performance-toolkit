@@ -68,6 +68,11 @@ export interface LoggerOptions {
   exclude?: (string | RegExp)[];
   /** Custom log formatter */
   formatter?: (entry: LogEntry) => string;
+  /**
+   * Store request bodies in log entries (default: false).
+   * Sensitive keys (password, token, secret, ...) are masked and bodies over 4 KB are omitted.
+   */
+  captureBody?: boolean;
 }
 
 export interface QueryHelperOptions {
@@ -78,9 +83,9 @@ export interface QueryHelperOptions {
 }
 
 export interface DashboardAuthOptions {
-  /** Admin username (default: 'admin') */
+  /** Dashboard username (required, no default) */
   username?: string;
-  /** Admin password (default: 'ept-toolkit') */
+  /** Dashboard password (required, no default) */
   password?: string;
 }
 
@@ -89,7 +94,11 @@ export interface DashboardOptions {
   enabled?: boolean;
   /** Dashboard mount path (default: '/ept') */
   path?: string;
-  /** Authentication settings. Pass null to explicitly disable auth. */
+  /**
+   * Dashboard credentials. There are no built-in credentials: if this is omitted
+   * the dashboard responds 403 until it is set. Pass `null` to explicitly disable
+   * authentication (anyone who can reach the dashboard path can read it).
+   */
   auth?: DashboardAuthOptions | null;
   /**
    * Prometheus / OTEL metrics export configuration.
@@ -105,6 +114,11 @@ export interface MetricsExporterOptions {
   path?: string;
   /** Require dashboard auth to access metrics endpoint (default: false) */
   requireAuth?: boolean;
+  /**
+   * Bearer token for scrapers. When set, requests must send
+   * `Authorization: Bearer <token>` (a logged-in dashboard session also works).
+   */
+  token?: string;
 }
 
 export interface HealthCheckOptions {

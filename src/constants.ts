@@ -1,10 +1,9 @@
 import { LogEntry } from "./types";
 
-// Auth
-export const DEFAULT_AUTH_OPTIONS = {
-  username: "admin",
-  password: "ept-toolkit",
-};
+// Auth (no built-in credentials: the dashboard stays locked until `auth` is configured)
+export const LOGIN_MAX_ATTEMPTS = 5;
+export const LOGIN_LOCKOUT_MS = 15 * 60 * 1000; // 15 minutes
+export const MAX_TRACKED_LOGIN_IPS = 10_000;
 
 // Dashboard
 export const DEFAULT_DASHBOARD_PATH = "/ept";
@@ -40,7 +39,13 @@ export const DEFAULT_LOG_OPTIONS = {
   maxDays: 7,
   exclude: [],
   formatter: defaultFormatter,
+  captureBody: false,
 };
+
+// Values for keys matching this are masked in captured bodies and logged query strings.
+export const SENSITIVE_KEY_PATTERN =
+  /passw|pwd|secret|token|authorization|cookie|api[-_]?key|session|card|cvv|ssn/i;
+export const MAX_CAPTURED_BODY_BYTES = 4096;
 
 /**
  * Default log formatter for console output.
@@ -68,6 +73,8 @@ export const DEFAULT_TRACING_OPTIONS = {
   enabled: true,
   headerName: "x-request-id",
 };
+// Incoming request IDs are reused only if they look like a plain token.
+export const REQUEST_ID_PATTERN = /^[\w\-.:@=+/]{1,128}$/;
 
 // Health Check
 export const DEFAULT_HEALTH_CHECK_OPTIONS = {

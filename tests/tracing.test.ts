@@ -56,6 +56,44 @@ describe("Tracing Middleware", () => {
     expect(response.body.requestId).toBe(incomingId);
   });
 
+  it.each([
+    ["too long", "a".repeat(129)],
+    ["containing spaces", "id with spaces"],
+    ["containing markup", "<script>x</script>"],
+  ])("should replace an incoming request id %s", async (_label, badId) => {
+    const app = express();
+    app.use(
+      performanceToolkit({ logging: false, dashboard: false }).middleware,
+    );
+    app.get("/test", (req, res) => {
+      res.json({ requestId: req.ept?.requestId });
+    });
+
+    const response = await request(app).get("/test").set("x-request-id", badId);
+    expect(response.headers["x-request-id"]).toMatch(/^req_[a-f0-9]{32}$/);
+    expect(response.body.requestId).not.toBe(badId);
+  });
+
+  it("should match a configured header name regardless of case", async () => {
+    const app = express();
+    app.use(
+      performanceToolkit({
+        tracing: { headerName: "X-Correlation-ID" },
+        logging: false,
+        dashboard: false,
+      }).middleware,
+    );
+    app.get("/test", (req, res) => {
+      res.json({ requestId: req.ept?.requestId });
+    });
+
+    const response = await request(app)
+      .get("/test")
+      .set("x-correlation-id", "abc-123");
+    expect(response.body.requestId).toBe("abc-123");
+    expect(response.headers["x-correlation-id"]).toBe("abc-123");
+  });
+
   it("should work when tracing is disabled", async () => {
     const app = express();
     const toolkit = performanceToolkit({

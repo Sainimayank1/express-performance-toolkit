@@ -45,6 +45,7 @@ const toolkit = performanceToolkit({
     file: "logs/performance.log",
     rotation: true,
     maxDays: 7,
+    captureBody: true, // demo only: shows redacted request bodies in the dashboard
   },
   queryHelper: {
     enabled: true,
@@ -58,11 +59,17 @@ const toolkit = performanceToolkit({
   dashboard: {
     enabled: true,
     path: "/ept",
-    auth: { username: "admin", password: "admin" },
+    // Set EPT_PASSWORD (and optionally EPT_USER) in .env; without it the dashboard stays locked.
+    auth: process.env.EPT_PASSWORD
+      ? {
+          username: process.env.EPT_USER || "admin",
+          password: process.env.EPT_PASSWORD,
+        }
+      : undefined,
     exporter: {
       enabled: true,
       path: "/metrics",
-      requireAuth: false,
+      token: process.env.EPT_METRICS_TOKEN, // scrape with Authorization: Bearer <token>
     },
   },
   // Health check — standalone at GET /health (no auth required)

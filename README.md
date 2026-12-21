@@ -83,6 +83,7 @@ const toolkit = performanceToolkit({
     file: "logs/ept.log",
     rotation: true,
     maxDays: 7,
+    captureBody: false, // opt-in; sensitive keys are redacted, bodies over 4 KB omitted
   },
   rateLimit: {
     enabled: true,
@@ -92,8 +93,14 @@ const toolkit = performanceToolkit({
   dashboard: {
     enabled: true,
     path: "/ept", // Dashboard automatically mounted here
-    auth: { username: "admin", password: "ept-toolkit" }, // Default credentials
-    exporter: { enabled: true, path: "/metrics", requireAuth: false }, // Prometheus export
+    // Required: there are no built-in credentials. Without `auth` the dashboard
+    // responds 403; `auth: null` disables authentication entirely (not recommended).
+    auth: {
+      username: process.env.EPT_USER,
+      password: process.env.EPT_PASSWORD,
+    },
+    // Prometheus export; scrapers send `Authorization: Bearer <token>`
+    exporter: { enabled: true, path: "/metrics", token: process.env.EPT_METRICS_TOKEN },
   },
   health: {
     enabled: true,

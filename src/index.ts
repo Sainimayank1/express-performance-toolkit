@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction, Router } from "express";
+import { randomUUID } from "crypto";
 import { MetricsStore } from "./store";
 import { createCacheMiddleware } from "./tools/cache";
 import { createCompressionMiddleware } from "./tools/compression";
@@ -28,6 +29,7 @@ import {
   DEFAULT_HEALTH_CHECK_OPTIONS,
   DEFAULT_HISTORY_INTERVAL,
   DEFAULT_HISTORY_MAX_POINTS,
+  REQUEST_ID_PATTERN,
 } from "./constants";
 
 /** Rate Limiter Setup */
@@ -112,12 +114,18 @@ function setupTracing(
     DEFAULT_TRACING_OPTIONS,
   );
   if (config.enabled !== false) {
-    const headerName = config.headerName || DEFAULT_TRACING_OPTIONS.headerName;
+    // Node lower-cases incoming header names.
+    const headerName = (
+      config.headerName || DEFAULT_TRACING_OPTIONS.headerName
+    ).toLowerCase();
     middlewares.push((req: Request, res: Response, next: NextFunction) => {
-      // 1. Extract or Generate ID
+      // 1. Reuse the caller's ID only if it is a short plain token;
+      // anything else could inject text into logs or break the response header.
+      const incoming = req.headers[headerName];
       const requestId =
-        (req.headers[headerName] as string) ||
-        `req_${Math.random().toString(36).substring(2, 15)}`;
+        typeof incoming === "string" && REQUEST_ID_PATTERN.test(incoming)
+          ? incoming
+          : `req_${randomUUID().replace(/-/g, "")}`;
 
       // 2. Attach to context
       if (!req.ept) (req as any).ept = {};
@@ -295,19 +303,16 @@ export function performanceToolkit(
   const alerter = setupAlertManager(options.alerts, store);
   setupHistory(options.history, store);
 
-  const dashboardRouter = createDashboardRouter(store, {
-    ...dashboardConfig,
-    path: dashboardPath,
-  });
-
   const mainRouter = Router();
 
-  // Mount dashboard internally
+  // Mount dashboard internally (built only when enabled, so a disabled
+  // dashboard creates no session store or warnings)
   if (dashboardConfig.enabled !== false) {
+    const dashboardRouter = createDashboardRouter(store, {
+      ...dashboardConfig,
+      path: dashboardPath,
+    });
     mainRouter.use(dashboardPath, dashboardRouter);
-    console.info(
-      `[Express Performance Toolkit] Dashboard available at: ${dashboardPath}`,
-    );
   }
 
   mainRouter.use(createComposedMiddleware(middlewares));

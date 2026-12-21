@@ -23,6 +23,7 @@ describe("Integration Tests", () => {
         enabled: true,
         slowRequestThreshold: 100,
         console: false,
+        captureBody: true,
       },
     });
 
