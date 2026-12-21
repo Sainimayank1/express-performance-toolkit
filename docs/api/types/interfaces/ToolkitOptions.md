@@ -6,7 +6,7 @@
 
 # Interface: ToolkitOptions
 
-Defined in: [types.ts:221](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L221)
+Defined in: [types.ts:253](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L253)
 
 ## Properties
 
@@ -14,7 +14,7 @@ Defined in: [types.ts:221](https://github.com/Sainimayank1/express-performance-t
 
 > `optional` **alerts?**: [`AlertOptions`](AlertOptions.md)
 
-Defined in: [types.ts:237](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L237)
+Defined in: [types.ts:269](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L269)
 
 Webhook / alert notification configuration
 
@@ -24,7 +24,7 @@ Webhook / alert notification configuration
 
 > `optional` **cache?**: `boolean` \| [`CacheOptions`](CacheOptions.md)
 
-Defined in: [types.ts:223](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L223)
+Defined in: [types.ts:255](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L255)
 
 Cache configuration — pass `true` for defaults or an object to customize
 
@@ -34,7 +34,7 @@ Cache configuration — pass `true` for defaults or an object to customize
 
 > `optional` **compression?**: `boolean` \| [`CompressionOptions`](CompressionOptions.md)
 
-Defined in: [types.ts:225](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L225)
+Defined in: [types.ts:257](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L257)
 
 Compression configuration — pass `true` for defaults or an object
 
@@ -44,7 +44,7 @@ Compression configuration — pass `true` for defaults or an object
 
 > `optional` **dashboard?**: `boolean` \| [`DashboardOptions`](DashboardOptions.md)
 
-Defined in: [types.ts:231](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L231)
+Defined in: [types.ts:263](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L263)
 
 Performance dashboard
 
@@ -54,7 +54,7 @@ Performance dashboard
 
 > `optional` **health?**: `boolean` \| [`HealthCheckOptions`](HealthCheckOptions.md)
 
-Defined in: [types.ts:243](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L243)
+Defined in: [types.ts:275](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L275)
 
 Health check endpoint — pass `true` for defaults or an object to customize.
 Mounts at an absolute path (default: `/health`), independent of the dashboard.
@@ -66,7 +66,7 @@ Suitable for Kubernetes liveness/readiness probes and load balancer health check
 
 > `optional` **history?**: `boolean` \| [`HistoryOptions`](HistoryOptions.md)
 
-Defined in: [types.ts:250](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L250)
+Defined in: [types.ts:282](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L282)
 
 Metrics history configuration.
 If enabled, stores periodic snapshots for time-series charts.
@@ -77,7 +77,7 @@ If enabled, stores periodic snapshots for time-series charts.
 
 > `optional` **logging?**: `boolean` \| [`LoggerOptions`](LoggerOptions.md)
 
-Defined in: [types.ts:227](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L227)
+Defined in: [types.ts:259](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L259)
 
 Request logging and slow API detection — pass `true` for defaults or an object
 
@@ -87,7 +87,7 @@ Request logging and slow API detection — pass `true` for defaults or an object
 
 > `optional` **maxLogs?**: `number`
 
-Defined in: [types.ts:245](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L245)
+Defined in: [types.ts:277](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L277)
 
 Max log entries to keep in memory (default: 1000)
 
@@ -97,7 +97,7 @@ Max log entries to keep in memory (default: 1000)
 
 > `optional` **queryHelper?**: `boolean` \| [`QueryHelperOptions`](QueryHelperOptions.md)
 
-Defined in: [types.ts:229](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L229)
+Defined in: [types.ts:261](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L261)
 
 Query optimization helper
 
@@ -107,7 +107,7 @@ Query optimization helper
 
 > `optional` **rateLimit?**: `boolean` \| [`RateLimitOptions`](RateLimitOptions.md)
 
-Defined in: [types.ts:233](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L233)
+Defined in: [types.ts:265](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L265)
 
 Rate limiting
 
@@ -117,6 +117,6 @@ Rate limiting
 
 > `optional` **tracing?**: `boolean` \| [`TracingOptions`](TracingOptions.md)
 
-Defined in: [types.ts:235](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L235)
+Defined in: [types.ts:267](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L267)
 
 Distributed tracing (X-Request-Id correlation)

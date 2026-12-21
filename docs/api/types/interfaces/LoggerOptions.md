@@ -6,15 +6,26 @@
 
 # Interface: LoggerOptions
 
-Defined in: [types.ts:54](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L54)
+Defined in: [types.ts:59](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L59)
 
 ## Properties
+
+### captureBody?
+
+> `optional` **captureBody?**: `boolean`
+
+Defined in: [types.ts:80](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L80)
+
+Store request bodies in log entries (default: false).
+Sensitive keys (password, token, secret, ...) are masked and bodies over 4 KB are omitted.
+
+***
 
 ### console?
 
 > `optional` **console?**: `boolean`
 
-Defined in: [types.ts:60](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L60)
+Defined in: [types.ts:65](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L65)
 
 Log to console (default: true)
 
@@ -24,7 +35,7 @@ Log to console (default: true)
 
 > `optional` **enabled?**: `boolean`
 
-Defined in: [types.ts:56](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L56)
+Defined in: [types.ts:61](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L61)
 
 Enable request logging (default: true)
 
@@ -34,7 +45,7 @@ Enable request logging (default: true)
 
 > `optional` **exclude?**: (`string` \| `RegExp`)[]
 
-Defined in: [types.ts:68](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L68)
+Defined in: [types.ts:73](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L73)
 
 URL patterns to exclude from logging
 
@@ -44,7 +55,7 @@ URL patterns to exclude from logging
 
 > `optional` **file?**: `string`
 
-Defined in: [types.ts:62](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L62)
+Defined in: [types.ts:67](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L67)
 
 Log to file path (optional)
 
@@ -54,7 +65,7 @@ Log to file path (optional)
 
 > `optional` **formatter?**: (`entry`) => `string`
 
-Defined in: [types.ts:70](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L70)
+Defined in: [types.ts:75](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L75)
 
 Custom log formatter
 
@@ -74,7 +85,7 @@ Custom log formatter
 
 > `optional` **maxDays?**: `number`
 
-Defined in: [types.ts:66](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L66)
+Defined in: [types.ts:71](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L71)
 
 Delete log files older than this many days (default: 7). Requires rotation: true
 
@@ -84,7 +95,7 @@ Delete log files older than this many days (default: 7). Requires rotation: true
 
 > `optional` **rotation?**: `boolean`
 
-Defined in: [types.ts:64](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L64)
+Defined in: [types.ts:69](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L69)
 
 Enable automatic daily log rotation (appends YYYY-MM-DD to filename) (default: false)
 
@@ -94,6 +105,6 @@ Enable automatic daily log rotation (appends YYYY-MM-DD to filename) (default: f
 
 > `optional` **slowRequestThreshold?**: `number`
 
-Defined in: [types.ts:58](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L58)
+Defined in: [types.ts:63](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L63)
 
 Slow request threshold in ms (default: 1000)

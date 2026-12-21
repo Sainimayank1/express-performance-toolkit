@@ -8,7 +8,7 @@
 
 > **performanceToolkit**(`options?`): [`ToolkitInstance`](../../types/interfaces/ToolkitInstance.md)
 
-Defined in: [index.ts:263](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/index.ts#L263)
+Defined in: [index.ts:393](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/index.ts#L393)
 
 ⚡ Express Performance Toolkit
 

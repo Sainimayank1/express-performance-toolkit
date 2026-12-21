@@ -6,9 +6,9 @@
 
 # Function: createCompressionMiddleware()
 
-> **createCompressionMiddleware**(`options?`, `store?`, `dashboardPath?`): (`req`, `res`, `next`) => `void`
+> **createCompressionMiddleware**(`options?`, `store?`, `_dashboardPath?`): (`req`, `res`, `next`) => `void`
 
-Defined in: [tools/compression.ts:26](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/tools/compression.ts#L26)
+Defined in: [tools/compression.ts:24](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/tools/compression.ts#L24)
 
 Create compression middleware with sensible defaults.
 
@@ -22,9 +22,9 @@ Create compression middleware with sensible defaults.
 
 [`MetricsStore`](../classes/MetricsStore.md)
 
-### dashboardPath?
+### \_dashboardPath?
 
-`string` = `DEFAULT_DASHBOARD_PATH`
+`string`
 
 ## Returns
 

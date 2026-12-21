@@ -6,7 +6,7 @@
 
 # Interface: RouteStats
 
-Defined in: [types.ts:299](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L299)
+Defined in: [types.ts:335](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L335)
 
 ## Properties
 
@@ -14,7 +14,7 @@ Defined in: [types.ts:299](https://github.com/Sainimayank1/express-performance-t
 
 > **avgSize**: `number`
 
-Defined in: [types.ts:307](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L307)
+Defined in: [types.ts:343](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L343)
 
 ***
 
@@ -22,7 +22,7 @@ Defined in: [types.ts:307](https://github.com/Sainimayank1/express-performance-t
 
 > **avgTime**: `number`
 
-Defined in: [types.ts:305](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L305)
+Defined in: [types.ts:341](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L341)
 
 ***
 
@@ -30,7 +30,17 @@ Defined in: [types.ts:305](https://github.com/Sainimayank1/express-performance-t
 
 > **count**: `number`
 
-Defined in: [types.ts:300](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L300)
+Defined in: [types.ts:336](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L336)
+
+***
+
+### errorCount?
+
+> `optional` **errorCount?**: `number`
+
+Defined in: [types.ts:345](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L345)
+
+Responses with status >= 400 (always set by MetricsStore)
 
 ***
 
@@ -38,7 +48,7 @@ Defined in: [types.ts:300](https://github.com/Sainimayank1/express-performance-t
 
 > **highQueryCount**: `number`
 
-Defined in: [types.ts:303](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L303)
+Defined in: [types.ts:339](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L339)
 
 ***
 
@@ -46,7 +56,7 @@ Defined in: [types.ts:303](https://github.com/Sainimayank1/express-performance-t
 
 > **rateLimitHits**: `number`
 
-Defined in: [types.ts:304](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L304)
+Defined in: [types.ts:340](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L340)
 
 ***
 
@@ -54,7 +64,7 @@ Defined in: [types.ts:304](https://github.com/Sainimayank1/express-performance-t
 
 > **slowCount**: `number`
 
-Defined in: [types.ts:302](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L302)
+Defined in: [types.ts:338](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L338)
 
 ***
 
@@ -62,7 +72,7 @@ Defined in: [types.ts:302](https://github.com/Sainimayank1/express-performance-t
 
 > **totalBytes**: `number`
 
-Defined in: [types.ts:306](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L306)
+Defined in: [types.ts:342](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L342)
 
 ***
 
@@ -70,4 +80,4 @@ Defined in: [types.ts:306](https://github.com/Sainimayank1/express-performance-t
 
 > **totalTime**: `number`
 
-Defined in: [types.ts:301](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L301)
+Defined in: [types.ts:337](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L337)

@@ -101,9 +101,27 @@ Re-exports [DashboardOptions](../types/interfaces/DashboardOptions.md)
 
 ***
 
+### FeatureFlags
+
+Re-exports [FeatureFlags](../types/interfaces/FeatureFlags.md)
+
+***
+
+### HealthCheck
+
+Re-exports [HealthCheck](../types/type-aliases/HealthCheck.md)
+
+***
+
 ### HealthCheckOptions
 
 Re-exports [HealthCheckOptions](../types/interfaces/HealthCheckOptions.md)
+
+***
+
+### HealthCheckResult
+
+Re-exports [HealthCheckResult](../types/interfaces/HealthCheckResult.md)
 
 ***
 
@@ -188,6 +206,12 @@ Re-exports [ToolkitInstance](../types/interfaces/ToolkitInstance.md)
 ### ToolkitOptions
 
 Re-exports [ToolkitOptions](../types/interfaces/ToolkitOptions.md)
+
+***
+
+### ToolkitSettings
+
+Re-exports [ToolkitSettings](../types/interfaces/ToolkitSettings.md)
 
 ***
 

@@ -16,6 +16,21 @@ All notable changes to this project will be documented in this file.
 - **Node.js 20 or newer** is required (`engines`). Node 18 is end-of-life and is not tested.
 - **`exclude` patterns match whole path segments everywhere.** `"/api"` matches `/api` and `/api/...` but no longer `/apiv2` in the rate limiter, and the logger no longer skips app routes that merely contain `/ept` or `/api/metrics`.
 
+### ⬆️ Migrating from 3.x
+
+1. **Set dashboard credentials.** Without them the dashboard answers `403`.
+   ```ts
+   dashboard: { auth: { username: process.env.EPT_USER, password: process.env.EPT_PASSWORD } }
+   ```
+   Use `auth: null` only on a private network, or `dashboard: false` to remove the dashboard.
+2. **Request bodies.** If you used bodies in logs or the dashboard, add `logging: { captureBody: true }`. Sensitive keys are masked.
+3. **Option objects.** Search your config for `cache: {`, `rateLimit: {` and `queryHelper: {` without `enabled: true`. These features were off before and are now on. Add `enabled: false` where you want them to stay off.
+4. **Route names.** Dashboards, alerts or scripts that read `routes` keys need the new names: mount path included (`GET /users/:id`), no query string, unmatched `404`s under `[unmatched]`.
+5. **Behind a proxy.** Set `app.set("trust proxy", <number of proxies>)` so rate limiting and the sign-in lockout see real client IPs.
+6. **Prometheus scrapers.** If the exporter is enabled, set `dashboard.exporter.token` and configure scrapers with `Authorization: Bearer <token>`.
+7. **Shutdown and tests.** Call `await toolkit.close()` so timers and Redis connections don't keep the process alive.
+8. **Node.js 20+** is required.
+
 ### 🔒 Security
 
 - Login compares credentials in constant time and locks an IP out for 15 minutes after 5 failed attempts (`429` with `Retry-After`).
@@ -65,6 +80,11 @@ All notable changes to this project will be documented in this file.
 - CI runs the test suite on Node 20 and 22 against both Express 4 and Express 5, before the UI is built, so tests never depend on a UI build.
 - A separate CI job runs ESLint for the library and the dashboard, a Prettier check, the full build (including the dashboard's TypeScript check) and `npm pack --dry-run`.
 - Regression tests for request-ID validation, serving the dashboard with and without a UI build, and the dashboard's log merging, CSV export and sign-out-on-401 logic.
+
+### 📚 Docs
+
+- README: rewritten Quick Start and Configuration (every option and default), plus new Dashboard, Security (proxies, what is recorded, caching personalised pages, metrics export) and Upgrading sections.
+- API reference in `docs/api` regenerated for 4.0; source links point to `main` and Node's inherited `EventEmitter` members are no longer listed.
 
 ---
 

@@ -6,7 +6,7 @@
 
 # Interface: QueryHelperOptions
 
-Defined in: [types.ts:73](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L73)
+Defined in: [types.ts:83](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L83)
 
 ## Properties
 
@@ -14,7 +14,7 @@ Defined in: [types.ts:73](https://github.com/Sainimayank1/express-performance-to
 
 > `optional` **enabled?**: `boolean`
 
-Defined in: [types.ts:75](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L75)
+Defined in: [types.ts:85](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L85)
 
 Enable query tracking (default: false)
 
@@ -24,6 +24,6 @@ Enable query tracking (default: false)
 
 > `optional` **threshold?**: `number`
 
-Defined in: [types.ts:77](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L77)
+Defined in: [types.ts:87](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L87)
 
 Warn if more than this many queries per request (default: 10)

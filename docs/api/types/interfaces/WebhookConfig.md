@@ -6,7 +6,7 @@
 
 # Interface: WebhookConfig
 
-Defined in: [types.ts:168](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L168)
+Defined in: [types.ts:200](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L200)
 
 ## Properties
 
@@ -14,7 +14,7 @@ Defined in: [types.ts:168](https://github.com/Sainimayank1/express-performance-t
 
 > `optional` **format?**: [`WebhookFormat`](../type-aliases/WebhookFormat.md)
 
-Defined in: [types.ts:177](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L177)
+Defined in: [types.ts:209](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L209)
 
 Payload format:
 - `'slack'`   — Slack Block Kit
@@ -27,6 +27,6 @@ Payload format:
 
 > **url**: `string`
 
-Defined in: [types.ts:170](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L170)
+Defined in: [types.ts:202](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L202)
 
 HTTP POST target URL

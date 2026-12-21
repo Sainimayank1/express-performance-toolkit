@@ -6,7 +6,7 @@
 
 # Interface: HistoryPoint
 
-Defined in: [types.ts:319](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L319)
+Defined in: [types.ts:357](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L357)
 
 ## Properties
 
@@ -14,7 +14,7 @@ Defined in: [types.ts:319](https://github.com/Sainimayank1/express-performance-t
 
 > **avgResponseTime**: `number`
 
-Defined in: [types.ts:322](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L322)
+Defined in: [types.ts:360](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L360)
 
 ***
 
@@ -22,7 +22,7 @@ Defined in: [types.ts:322](https://github.com/Sainimayank1/express-performance-t
 
 > **cpuPercent**: `number`
 
-Defined in: [types.ts:323](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L323)
+Defined in: [types.ts:361](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L361)
 
 ***
 
@@ -30,7 +30,7 @@ Defined in: [types.ts:323](https://github.com/Sainimayank1/express-performance-t
 
 > **errors**: `number`
 
-Defined in: [types.ts:325](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L325)
+Defined in: [types.ts:363](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L363)
 
 ***
 
@@ -38,7 +38,7 @@ Defined in: [types.ts:325](https://github.com/Sainimayank1/express-performance-t
 
 > **eventLoopLag**: `number`
 
-Defined in: [types.ts:326](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L326)
+Defined in: [types.ts:364](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L364)
 
 ***
 
@@ -46,7 +46,7 @@ Defined in: [types.ts:326](https://github.com/Sainimayank1/express-performance-t
 
 > **memoryUsed**: `number`
 
-Defined in: [types.ts:324](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L324)
+Defined in: [types.ts:362](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L362)
 
 ***
 
@@ -54,7 +54,7 @@ Defined in: [types.ts:324](https://github.com/Sainimayank1/express-performance-t
 
 > **requests**: `number`
 
-Defined in: [types.ts:321](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L321)
+Defined in: [types.ts:359](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L359)
 
 ***
 
@@ -62,4 +62,4 @@ Defined in: [types.ts:321](https://github.com/Sainimayank1/express-performance-t
 
 > **timestamp**: `number`
 
-Defined in: [types.ts:320](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L320)
+Defined in: [types.ts:358](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L358)

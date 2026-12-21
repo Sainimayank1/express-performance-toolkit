@@ -6,9 +6,9 @@
 
 # Function: createLoggerMiddleware()
 
-> **createLoggerMiddleware**(`options?`, `store`, `dashboardPath?`): (`req`, `res`, `next`) => `void`
+> **createLoggerMiddleware**(`options?`, `store`, `_dashboardPath?`): (`req`, `res`, `next`) => `void` & `object`
 
-Defined in: [tools/logger.ts:109](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/tools/logger.ts#L109)
+Defined in: [tools/logger.ts:181](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/tools/logger.ts#L181)
 
 Create request logging & slow API detection middleware.
 
@@ -22,10 +22,10 @@ Create request logging & slow API detection middleware.
 
 [`MetricsStore`](../classes/MetricsStore.md)
 
-### dashboardPath?
+### \_dashboardPath?
 
-`string` = `DEFAULT_DASHBOARD_PATH`
+`string`
 
 ## Returns
 
-(`req`, `res`, `next`) => `void`
+(`req`, `res`, `next`) => `void` & `object`

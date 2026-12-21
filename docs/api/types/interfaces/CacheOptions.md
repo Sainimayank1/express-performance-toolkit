@@ -6,7 +6,7 @@
 
 # Interface: CacheOptions
 
-Defined in: [types.ts:20](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L20)
+Defined in: [types.ts:25](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L25)
 
 ## Properties
 
@@ -14,7 +14,7 @@ Defined in: [types.ts:20](https://github.com/Sainimayank1/express-performance-to
 
 > `optional` **enabled?**: `boolean`
 
-Defined in: [types.ts:22](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L22)
+Defined in: [types.ts:27](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L27)
 
 Enable caching (default: true)
 
@@ -24,7 +24,7 @@ Enable caching (default: true)
 
 > `optional` **exclude?**: (`string` \| `RegExp`)[]
 
-Defined in: [types.ts:28](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L28)
+Defined in: [types.ts:33](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L33)
 
 URL patterns to exclude from caching
 
@@ -34,7 +34,7 @@ URL patterns to exclude from caching
 
 > `optional` **maxSize?**: `number`
 
-Defined in: [types.ts:26](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L26)
+Defined in: [types.ts:31](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L31)
 
 Max entries in LRU cache (default: 100)
 
@@ -44,7 +44,7 @@ Max entries in LRU cache (default: 100)
 
 > `optional` **methods?**: `string`[]
 
-Defined in: [types.ts:30](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L30)
+Defined in: [types.ts:35](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L35)
 
 HTTP methods to cache (default: ['GET'])
 
@@ -54,7 +54,7 @@ HTTP methods to cache (default: ['GET'])
 
 > `optional` **redis?**: [`RedisConfig`](RedisConfig.md) \| `null`
 
-Defined in: [types.ts:32](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L32)
+Defined in: [types.ts:37](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L37)
 
 Redis config — requires ioredis as peer dep
 
@@ -64,6 +64,6 @@ Redis config — requires ioredis as peer dep
 
 > `optional` **ttl?**: `number`
 
-Defined in: [types.ts:24](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L24)
+Defined in: [types.ts:29](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L29)
 
 Cache TTL in milliseconds (default: 60000)

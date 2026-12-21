@@ -6,7 +6,7 @@
 
 # Interface: Metrics
 
-Defined in: [types.ts:329](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L329)
+Defined in: [types.ts:367](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L367)
 
 ## Properties
 
@@ -14,7 +14,7 @@ Defined in: [types.ts:329](https://github.com/Sainimayank1/express-performance-t
 
 > **avgResponseSize**: `number`
 
-Defined in: [types.ts:341](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L341)
+Defined in: [types.ts:381](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L381)
 
 ***
 
@@ -22,7 +22,7 @@ Defined in: [types.ts:341](https://github.com/Sainimayank1/express-performance-t
 
 > **avgResponseTime**: `number`
 
-Defined in: [types.ts:332](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L332)
+Defined in: [types.ts:372](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L372)
 
 ***
 
@@ -30,7 +30,7 @@ Defined in: [types.ts:332](https://github.com/Sainimayank1/express-performance-t
 
 > **blockedEvents**: [`BlockedEvent`](BlockedEvent.md)[]
 
-Defined in: [types.ts:354](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L354)
+Defined in: [types.ts:394](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L394)
 
 ***
 
@@ -38,7 +38,7 @@ Defined in: [types.ts:354](https://github.com/Sainimayank1/express-performance-t
 
 > **cacheHitRate**: `number`
 
-Defined in: [types.ts:338](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L338)
+Defined in: [types.ts:378](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L378)
 
 ***
 
@@ -46,7 +46,7 @@ Defined in: [types.ts:338](https://github.com/Sainimayank1/express-performance-t
 
 > **cacheHits**: `number`
 
-Defined in: [types.ts:336](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L336)
+Defined in: [types.ts:376](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L376)
 
 ***
 
@@ -54,7 +54,7 @@ Defined in: [types.ts:336](https://github.com/Sainimayank1/express-performance-t
 
 > **cacheMisses**: `number`
 
-Defined in: [types.ts:337](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L337)
+Defined in: [types.ts:377](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L377)
 
 ***
 
@@ -62,7 +62,7 @@ Defined in: [types.ts:337](https://github.com/Sainimayank1/express-performance-t
 
 > **cacheSize**: `number`
 
-Defined in: [types.ts:339](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L339)
+Defined in: [types.ts:379](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L379)
 
 ***
 
@@ -70,7 +70,39 @@ Defined in: [types.ts:339](https://github.com/Sainimayank1/express-performance-t
 
 > **compressedEvents**: [`CompressedEvent`](CompressedEvent.md)[]
 
-Defined in: [types.ts:355](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L355)
+Defined in: [types.ts:395](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L395)
+
+***
+
+### compression?
+
+> `optional` **compression?**: `object`
+
+Defined in: [types.ts:434](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L434)
+
+Totals for responses the compression middleware compressed
+
+#### bytesSaved
+
+> **bytesSaved**: `number`
+
+#### compressedBytes
+
+> **compressedBytes**: `number`
+
+#### originalBytes
+
+> **originalBytes**: `number`
+
+#### ratio
+
+> **ratio**: `number`
+
+Percentage of bytes saved overall
+
+#### responses
+
+> **responses**: `number`
 
 ***
 
@@ -78,19 +110,35 @@ Defined in: [types.ts:355](https://github.com/Sainimayank1/express-performance-t
 
 > **cpuUsage**: `object`
 
-Defined in: [types.ts:368](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L368)
+Defined in: [types.ts:408](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L408)
 
 #### percent
 
 > **percent**: `number`
 
+Whole-machine CPU busy %, over the last second
+
 #### system
 
 > **system**: `number`
 
+This process's system CPU over the last second, as % of one core
+
 #### user
 
 > **user**: `number`
+
+This process's user CPU over the last second, as % of one core
+
+***
+
+### errorRate?
+
+> `optional` **errorRate?**: `number`
+
+Defined in: [types.ts:424](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L424)
+
+totalErrors as a percentage of totalRequests (one decimal)
 
 ***
 
@@ -98,7 +146,17 @@ Defined in: [types.ts:368](https://github.com/Sainimayank1/express-performance-t
 
 > **eventLoopLag**: `number`
 
-Defined in: [types.ts:343](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L343)
+Defined in: [types.ts:383](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L383)
+
+***
+
+### features?
+
+> `optional` **features?**: [`FeatureFlags`](FeatureFlags.md)
+
+Defined in: [types.ts:443](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L443)
+
+Which toolkit features are switched on
 
 ***
 
@@ -106,7 +164,7 @@ Defined in: [types.ts:343](https://github.com/Sainimayank1/express-performance-t
 
 > **highQueryRequests**: `number`
 
-Defined in: [types.ts:334](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L334)
+Defined in: [types.ts:374](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L374)
 
 ***
 
@@ -114,7 +172,7 @@ Defined in: [types.ts:334](https://github.com/Sainimayank1/express-performance-t
 
 > **history**: [`HistoryPoint`](HistoryPoint.md)[]
 
-Defined in: [types.ts:356](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L356)
+Defined in: [types.ts:396](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L396)
 
 ***
 
@@ -122,7 +180,37 @@ Defined in: [types.ts:356](https://github.com/Sainimayank1/express-performance-t
 
 > **insights**: [`Insight`](Insight.md)[]
 
-Defined in: [types.ts:342](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L342)
+Defined in: [types.ts:382](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L382)
+
+***
+
+### lastHealthCheck?
+
+> `optional` **lastHealthCheck?**: [`HealthCheckResult`](HealthCheckResult.md)
+
+Defined in: [types.ts:447](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L447)
+
+Result of the most recent request to the health endpoint
+
+***
+
+### loggingInfo?
+
+> `optional` **loggingInfo?**: `object`
+
+Defined in: [types.ts:416](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L416)
+
+#### enabled
+
+> **enabled**: `boolean`
+
+#### fileEnabled
+
+> **fileEnabled**: `boolean`
+
+#### fileName?
+
+> `optional` **fileName?**: `string`
 
 ***
 
@@ -130,7 +218,7 @@ Defined in: [types.ts:342](https://github.com/Sainimayank1/express-performance-t
 
 > **memoryUsage**: `object`
 
-Defined in: [types.ts:344](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L344)
+Defined in: [types.ts:384](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L384)
 
 #### external
 
@@ -158,7 +246,7 @@ Defined in: [types.ts:344](https://github.com/Sainimayank1/express-performance-t
 
 > **rateLimitHits**: `number`
 
-Defined in: [types.ts:335](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L335)
+Defined in: [types.ts:375](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L375)
 
 ***
 
@@ -166,7 +254,35 @@ Defined in: [types.ts:335](https://github.com/Sainimayank1/express-performance-t
 
 > **recentLogs**: [`LogEntry`](LogEntry.md)[]
 
-Defined in: [types.ts:353](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L353)
+Defined in: [types.ts:393](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L393)
+
+***
+
+### responseTimePercentiles?
+
+> `optional` **responseTimePercentiles?**: `object`
+
+Defined in: [types.ts:426](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L426)
+
+Response time percentiles (ms) over the recent log buffer
+
+#### p50
+
+> **p50**: `number`
+
+#### p95
+
+> **p95**: `number`
+
+#### p99
+
+> **p99**: `number`
+
+#### sampleSize
+
+> **sampleSize**: `number`
+
+Number of logged requests the percentiles are based on
 
 ***
 
@@ -174,7 +290,17 @@ Defined in: [types.ts:353](https://github.com/Sainimayank1/express-performance-t
 
 > **routes**: `Record`\<`string`, [`RouteStats`](RouteStats.md)\>
 
-Defined in: [types.ts:352](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L352)
+Defined in: [types.ts:392](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L392)
+
+***
+
+### settings?
+
+> `optional` **settings?**: [`ToolkitSettings`](ToolkitSettings.md)
+
+Defined in: [types.ts:445](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L445)
+
+Effective settings of the enabled features (no secrets)
 
 ***
 
@@ -182,7 +308,17 @@ Defined in: [types.ts:352](https://github.com/Sainimayank1/express-performance-t
 
 > **slowRequests**: `number`
 
-Defined in: [types.ts:333](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L333)
+Defined in: [types.ts:373](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L373)
+
+***
+
+### startTime?
+
+> `optional` **startTime?**: `number`
+
+Defined in: [types.ts:370](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L370)
+
+When the metrics window started (server clock, ms since epoch); moves on reset
 
 ***
 
@@ -190,7 +326,7 @@ Defined in: [types.ts:333](https://github.com/Sainimayank1/express-performance-t
 
 > **statusCodes**: `Record`\<`number`, `number`\>
 
-Defined in: [types.ts:351](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L351)
+Defined in: [types.ts:391](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L391)
 
 ***
 
@@ -198,7 +334,7 @@ Defined in: [types.ts:351](https://github.com/Sainimayank1/express-performance-t
 
 > **systemInfo**: `object`
 
-Defined in: [types.ts:357](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L357)
+Defined in: [types.ts:397](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L397)
 
 #### arch
 
@@ -242,7 +378,17 @@ Defined in: [types.ts:357](https://github.com/Sainimayank1/express-performance-t
 
 > **totalBytesSent**: `number`
 
-Defined in: [types.ts:340](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L340)
+Defined in: [types.ts:380](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L380)
+
+***
+
+### totalErrors?
+
+> `optional` **totalErrors?**: `number`
+
+Defined in: [types.ts:422](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L422)
+
+Responses with status >= 400 since start or last reset
 
 ***
 
@@ -250,7 +396,7 @@ Defined in: [types.ts:340](https://github.com/Sainimayank1/express-performance-t
 
 > **totalRequests**: `number`
 
-Defined in: [types.ts:331](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L331)
+Defined in: [types.ts:371](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L371)
 
 ***
 
@@ -258,4 +404,4 @@ Defined in: [types.ts:331](https://github.com/Sainimayank1/express-performance-t
 
 > **uptime**: `number`
 
-Defined in: [types.ts:330](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L330)
+Defined in: [types.ts:368](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L368)

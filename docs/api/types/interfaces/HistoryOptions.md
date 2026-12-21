@@ -6,7 +6,7 @@
 
 # Interface: HistoryOptions
 
-Defined in: [types.ts:253](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L253)
+Defined in: [types.ts:285](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L285)
 
 ## Properties
 
@@ -14,7 +14,7 @@ Defined in: [types.ts:253](https://github.com/Sainimayank1/express-performance-t
 
 > `optional` **enabled?**: `boolean`
 
-Defined in: [types.ts:255](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L255)
+Defined in: [types.ts:287](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L287)
 
 Enable history snapshots (default: true)
 
@@ -24,7 +24,7 @@ Enable history snapshots (default: true)
 
 > `optional` **intervalMs?**: `number`
 
-Defined in: [types.ts:257](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L257)
+Defined in: [types.ts:289](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L289)
 
 Snapshot interval in milliseconds (default: 30000)
 
@@ -34,6 +34,6 @@ Snapshot interval in milliseconds (default: 30000)
 
 > `optional` **maxPoints?**: `number`
 
-Defined in: [types.ts:259](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L259)
+Defined in: [types.ts:291](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L291)
 
 Max history points to keep in memory (default: 60)

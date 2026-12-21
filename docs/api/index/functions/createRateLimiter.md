@@ -6,9 +6,9 @@
 
 # Function: createRateLimiter()
 
-> **createRateLimiter**(`store`, `options`): (`req`, `res`, `next`) => `void`
+> **createRateLimiter**(`store`, `options`): `RateLimitMiddleware`
 
-Defined in: [tools/rateLimit.ts:122](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/tools/rateLimit.ts#L122)
+Defined in: [tools/rateLimit.ts:133](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/tools/rateLimit.ts#L133)
 
 ## Parameters
 
@@ -22,4 +22,4 @@ Defined in: [tools/rateLimit.ts:122](https://github.com/Sainimayank1/express-per
 
 ## Returns
 
-(`req`, `res`, `next`) => `void`
+`RateLimitMiddleware`

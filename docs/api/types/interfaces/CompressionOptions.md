@@ -6,7 +6,7 @@
 
 # Interface: CompressionOptions
 
-Defined in: [types.ts:45](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L45)
+Defined in: [types.ts:50](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L50)
 
 ## Properties
 
@@ -14,7 +14,7 @@ Defined in: [types.ts:45](https://github.com/Sainimayank1/express-performance-to
 
 > `optional` **enabled?**: `boolean`
 
-Defined in: [types.ts:47](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L47)
+Defined in: [types.ts:52](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L52)
 
 Enable compression (default: true)
 
@@ -24,7 +24,7 @@ Enable compression (default: true)
 
 > `optional` **level?**: `number`
 
-Defined in: [types.ts:51](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L51)
+Defined in: [types.ts:56](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L56)
 
 Compression level 1-9 (default: 6)
 
@@ -34,6 +34,6 @@ Compression level 1-9 (default: 6)
 
 > `optional` **threshold?**: `number`
 
-Defined in: [types.ts:49](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L49)
+Defined in: [types.ts:54](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L54)
 
 Minimum response size to compress in bytes (default: 1024)

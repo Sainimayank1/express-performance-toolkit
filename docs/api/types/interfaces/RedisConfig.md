@@ -6,7 +6,7 @@
 
 # Interface: RedisConfig
 
-Defined in: [types.ts:35](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L35)
+Defined in: [types.ts:40](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L40)
 
 ## Indexable
 
@@ -18,7 +18,7 @@ Defined in: [types.ts:35](https://github.com/Sainimayank1/express-performance-to
 
 > `optional` **db?**: `number`
 
-Defined in: [types.ts:39](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L39)
+Defined in: [types.ts:44](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L44)
 
 ***
 
@@ -26,7 +26,7 @@ Defined in: [types.ts:39](https://github.com/Sainimayank1/express-performance-to
 
 > `optional` **host?**: `string`
 
-Defined in: [types.ts:36](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L36)
+Defined in: [types.ts:41](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L41)
 
 ***
 
@@ -34,7 +34,7 @@ Defined in: [types.ts:36](https://github.com/Sainimayank1/express-performance-to
 
 > `optional` **password?**: `string`
 
-Defined in: [types.ts:38](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L38)
+Defined in: [types.ts:43](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L43)
 
 ***
 
@@ -42,7 +42,7 @@ Defined in: [types.ts:38](https://github.com/Sainimayank1/express-performance-to
 
 > `optional` **port?**: `number`
 
-Defined in: [types.ts:37](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L37)
+Defined in: [types.ts:42](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L42)
 
 ***
 
@@ -50,7 +50,7 @@ Defined in: [types.ts:37](https://github.com/Sainimayank1/express-performance-to
 
 > `optional` **prefix?**: `string`
 
-Defined in: [types.ts:40](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L40)
+Defined in: [types.ts:45](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L45)
 
 ***
 
@@ -58,4 +58,4 @@ Defined in: [types.ts:40](https://github.com/Sainimayank1/express-performance-to
 
 > `optional` **ttl?**: `number`
 
-Defined in: [types.ts:41](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L41)
+Defined in: [types.ts:46](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L46)

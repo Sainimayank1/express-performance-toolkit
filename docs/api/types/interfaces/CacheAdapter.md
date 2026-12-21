@@ -6,7 +6,7 @@
 
 # Interface: CacheAdapter\<T\>
 
-Defined in: [types.ts:386](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L386)
+Defined in: [types.ts:490](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L490)
 
 ## Type Parameters
 
@@ -20,7 +20,7 @@ Defined in: [types.ts:386](https://github.com/Sainimayank1/express-performance-t
 
 > `readonly` **size**: `number`
 
-Defined in: [types.ts:392](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L392)
+Defined in: [types.ts:496](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L496)
 
 ## Methods
 
@@ -28,7 +28,21 @@ Defined in: [types.ts:392](https://github.com/Sainimayank1/express-performance-t
 
 > **clear**(): `void` \| `Promise`\<`void`\>
 
-Defined in: [types.ts:391](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L391)
+Defined in: [types.ts:495](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L495)
+
+#### Returns
+
+`void` \| `Promise`\<`void`\>
+
+***
+
+### close()?
+
+> `optional` **close**(): `void` \| `Promise`\<`void`\>
+
+Defined in: [types.ts:498](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L498)
+
+Release connections (e.g. Redis). Optional for custom adapters.
 
 #### Returns
 
@@ -40,7 +54,7 @@ Defined in: [types.ts:391](https://github.com/Sainimayank1/express-performance-t
 
 > **delete**(`key`): `boolean` \| `void` \| `Promise`\<`boolean` \| `void`\>
 
-Defined in: [types.ts:390](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L390)
+Defined in: [types.ts:494](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L494)
 
 #### Parameters
 
@@ -58,7 +72,7 @@ Defined in: [types.ts:390](https://github.com/Sainimayank1/express-performance-t
 
 > **get**(`key`): `T` \| `Promise`\<`T` \| `null`\> \| `null`
 
-Defined in: [types.ts:387](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L387)
+Defined in: [types.ts:491](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L491)
 
 #### Parameters
 
@@ -76,7 +90,7 @@ Defined in: [types.ts:387](https://github.com/Sainimayank1/express-performance-t
 
 > **has**(`key`): `boolean` \| `Promise`\<`boolean`\>
 
-Defined in: [types.ts:389](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L389)
+Defined in: [types.ts:493](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L493)
 
 #### Parameters
 
@@ -94,7 +108,7 @@ Defined in: [types.ts:389](https://github.com/Sainimayank1/express-performance-t
 
 > **set**(`key`, `value`): `void` \| `Promise`\<`void`\>
 
-Defined in: [types.ts:388](https://github.com/Sainimayank1/express-performance-toolkit/blob/c8a4d0cfd9a3c7fa4194fb65f285ff485263c17b/src/types.ts#L388)
+Defined in: [types.ts:492](https://github.com/Sainimayank1/express-performance-toolkit/blob/main/src/types.ts#L492)
 
 #### Parameters
 
